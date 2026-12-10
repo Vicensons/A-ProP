@@ -45,6 +45,7 @@ aprop-infraestructura/
 ├── inventario/             # Definición de nodos, grupos e IPs por VLAN (inventory.ini)
 ├── documentacion/          # Memorias técnicas, diagramas de red y guías de despliegue
 │   ├── arquitectura.md     # Arquitectura de sistemas y red desplegada
+│   ├── evidencias.md       # Qué se ha hecho en cada issue y cómo demostrarlo
 │   └── flujo_git.md        # Flujo de trabajo en Git y GitHub
 └── README.md               # Documentación principal del repositorio
 ```
@@ -80,3 +81,4 @@ ansible-playbook -i inventario/inventory.ini playbooks/site.yml --ask-vault-pass
 ## 6. Documentación
 * [Arquitectura de sistemas y red](documentacion/arquitectura.md)
 * [Flujo de trabajo en Git y GitHub](documentacion/flujo_git.md)
+* [Evidencias por issue](documentacion/evidencias.md)
