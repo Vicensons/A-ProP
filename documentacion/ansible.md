@@ -102,5 +102,6 @@ ssh debian@192.168.56.11 'systemctl is-enabled unattended-upgrades' # enabled
 | `No inventory was parsed` | No estás en la raíz del repo o Ansible ignora `ansible.cfg` por permisos: `export ANSIBLE_CONFIG=$PWD/ansible.cfg` |
 | `No hay clave pública válida…` | Falta `~/.ssh/id_ed25519.pub` en el controlador |
 | `Permission denied` como root tras el primer despliegue | Es lo esperado: usa `debian` (sin `-e ansible_user=root`) |
+| El script avisa de que no pudo instalar `python3` en el CT 111/112 | Falta el NAT de gestión en Proxmox: `iptables -t nat -S POSTROUTING` debe mostrar `192.168.56.0/24` (ver `arquitectura.md`, apartado 2) |
 | Te quedas sin SSH | Entra por consola desde Proxmox: `pct enter 111` |
 | Un host con Docker pierde red | Docker gestiona sus propias reglas: pon `seguridad_firewall_activo: false` en ese host |

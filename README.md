@@ -51,8 +51,8 @@ aprop-infraestructura/
 ├── documentacion/          # Memorias técnicas, diagramas de red y guías de despliegue
 │   ├── arquitectura.md     # Arquitectura de sistemas y red desplegada
 │   ├── ansible.md          # Uso de Ansible y del script de LXC paso a paso
-│   ├── flujo_git.md        # Flujo de trabajo en Git y GitHub
-│   └── issues/             # Evidencias de cada issue para la evaluación
+│   ├── evidencias.md       # Qué se ha hecho en cada issue y cómo demostrarlo
+│   └── flujo_git.md        # Flujo de trabajo en Git y GitHub
 └── README.md               # Documentación principal del repositorio
 ```
 
@@ -100,4 +100,4 @@ Guía completa: [documentacion/ansible.md](documentacion/ansible.md).
 * [Arquitectura de sistemas y red](documentacion/arquitectura.md)
 * [Automatización con Ansible y Bash](documentacion/ansible.md)
 * [Flujo de trabajo en Git y GitHub](documentacion/flujo_git.md)
-* [Evidencias del issue #7](documentacion/issues/issue_07_ansible_bash.md)
+* [Evidencias por issue](documentacion/evidencias.md)
