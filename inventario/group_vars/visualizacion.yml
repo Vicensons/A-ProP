@@ -1,0 +1,3 @@
+---
+seguridad_nft_reglas_grupo:
+  - { puerto: 3000, origen: 192.168.20.10, comentario: "Grafana desde nginx-proxy" }

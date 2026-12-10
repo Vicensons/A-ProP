@@ -1,0 +1,17 @@
+---
+galaxy_info:
+  role_name: seguridad
+  namespace: aprop
+  author: Vicente Ortiz Lluch
+  description: Bastionado base de Debian 12 (usuario admin, SSH, nftables, unattended-upgrades, zona horaria)
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+  galaxy_tags:
+    - security
+    - hardening
+    - debian
+dependencies: []

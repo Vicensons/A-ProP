@@ -34,6 +34,8 @@ Desplegar, configurar y mantener de forma automatizada, idempotente y segura un 
 aprop-infraestructura/
 ├── playbooks/              # Orquestación principal de tareas de despliegue
 │   └── site.yml            # Playbook maestro que ejecuta todos los roles
+├── ansible.cfg             # Configuración de Ansible (inventario, roles, SSH)
+├── requirements.yml        # Colecciones de Ansible necesarias
 ├── roles/                  # Módulos reutilizables organizados por función
 │   ├── seguridad/          # Bastionado SSH, usuarios, políticas ENS/RGPD
 │   ├── monitorizacion/     # Despliegue de Prometheus, Node Exporter y métricas PUE
@@ -43,8 +45,12 @@ aprop-infraestructura/
 │   └── vault.yml.example   # Plantilla de secretos (vault.yml real fuera de Git)
 ├── plantillas/             # Archivos de configuración dinámicos en formato Jinja2 (.j2)
 ├── inventario/             # Definición de nodos, grupos e IPs por VLAN (inventory.ini)
+│   └── group_vars/         # Variables por grupo (usuario admin, puertos del firewall)
+├── scripts/
+│   └── crear_lxc.sh        # Creación de los LXC en Proxmox con pct create
 ├── documentacion/          # Memorias técnicas, diagramas de red y guías de despliegue
 │   ├── arquitectura.md     # Arquitectura de sistemas y red desplegada
+│   ├── ansible.md          # Uso de Ansible y del script de LXC paso a paso
 │   ├── evidencias.md       # Qué se ha hecho en cada issue y cómo demostrarlo
 │   └── flujo_git.md        # Flujo de trabajo en Git y GitHub
 └── README.md               # Documentación principal del repositorio
@@ -78,7 +84,20 @@ ansible-playbook -i inventario/inventory.ini playbooks/site.yml --ask-vault-pass
 
 ---
 
-## 6. Documentación
+## 6. Despliegue rápido
+
+```bash
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook playbooks/site.yml --limit automatizacion,monitorizacion -e ansible_user=root  # primera vez
+ansible-playbook playbooks/site.yml                                                           # siguientes
+```
+
+Guía completa: [documentacion/ansible.md](documentacion/ansible.md).
+
+---
+
+## 7. Documentación
 * [Arquitectura de sistemas y red](documentacion/arquitectura.md)
+* [Automatización con Ansible y Bash](documentacion/ansible.md)
 * [Flujo de trabajo en Git y GitHub](documentacion/flujo_git.md)
 * [Evidencias por issue](documentacion/evidencias.md)
