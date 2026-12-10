@@ -1,0 +1,41 @@
+---
+# Valores por defecto del rol seguridad. Se sobrescriben en inventario/group_vars/.
+
+# Usuario administrador con sudo y acceso solo por clave
+seguridad_admin_usuario: debian
+seguridad_admin_shell: /bin/bash
+seguridad_admin_claves_ssh: []
+# sudo sin contraseña: el usuario no tiene contraseña y solo entra con clave SSH
+seguridad_sudo_sin_password: true
+
+# Paquetes base del bastionado
+seguridad_paquetes:
+  - sudo
+  - openssh-server
+  - nftables
+  - unattended-upgrades
+  - apt-listchanges
+  - ca-certificates
+
+# SSH
+seguridad_ssh_puerto: 22
+seguridad_ssh_permitir_root: "no"
+seguridad_ssh_usuarios_permitidos:
+  - "{{ seguridad_admin_usuario }}"
+seguridad_ssh_max_intentos: 3
+
+# Firewall nftables (política de entrada: denegar por defecto)
+# Ponlo a false en hosts que gestionen su propio firewall (p. ej. con Docker).
+seguridad_firewall_activo: true
+seguridad_ssh_redes_permitidas:
+  - 192.168.56.0/24
+# Cada regla: { puerto: 443, proto: tcp (opcional), origen: IP/red (opcional), comentario: texto }
+seguridad_nft_reglas_comunes: []
+seguridad_nft_reglas_grupo: []
+
+# Actualizaciones automáticas de seguridad
+seguridad_auto_reboot: false
+seguridad_auto_reboot_hora: "04:00"
+
+# Zona horaria
+seguridad_zona_horaria: Europe/Madrid

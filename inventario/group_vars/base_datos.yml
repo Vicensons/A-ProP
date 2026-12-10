@@ -1,0 +1,5 @@
+---
+seguridad_nft_reglas_grupo:
+  - { puerto: 5432, origen: "{{ red_gestion }}", comentario: "PostgreSQL administracion" }
+  - { puerto: 5432, origen: 192.168.20.11, comentario: "PostgreSQL desde Grafana" }
+  - { puerto: 5432, origen: 192.168.40.20, comentario: "PostgreSQL desde broker MQTT" }

@@ -1,0 +1,18 @@
+---
+- name: Configuración endurecida de sshd
+  ansible.builtin.template:
+    src: sshd_aprop.conf.j2
+    # Debian 12 incluye sshd_config.d/*.conf al principio de sshd_config,
+    # así que estos valores tienen prioridad sobre los del fichero principal.
+    dest: /etc/ssh/sshd_config.d/10-aprop.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reiniciar ssh
+
+- name: Servicio ssh activo y habilitado
+  ansible.builtin.service:
+    name: ssh
+    state: started
+    enabled: true

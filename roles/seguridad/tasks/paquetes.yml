@@ -1,0 +1,7 @@
+---
+- name: Instalar paquetes base de seguridad
+  ansible.builtin.apt:
+    name: "{{ seguridad_paquetes }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600

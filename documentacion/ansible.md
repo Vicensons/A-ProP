@@ -1,0 +1,106 @@
+# Automatización con Ansible y Bash
+
+Guía de uso del playbook `playbooks/site.yml`, del rol `seguridad` y del script `scripts/crear_lxc.sh`.
+
+## 1. Qué hay en el repositorio
+
+| Fichero | Para qué sirve |
+|---------|----------------|
+| `ansible.cfg` | Configuración de Ansible: inventario, ruta de roles, SSH con `accept-new` y *pipelining* |
+| `requirements.yml` | Colecciones necesarias (`ansible.posix`, `community.general`) |
+| `inventario/inventory.ini` | Hosts y grupos por zona (gestión, DMZ, datos) |
+| `inventario/group_vars/all.yml` | Variables comunes: redes, usuario admin, clave SSH, zona horaria |
+| `inventario/group_vars/<grupo>.yml` | Puertos que abre el firewall de cada grupo |
+| `playbooks/site.yml` | Playbook maestro |
+| `roles/seguridad/` | Bastionado base de Debian 12 |
+| `scripts/crear_lxc.sh` | Crea los LXC en Proxmox con `pct create` |
+
+## 2. Qué hace el rol `seguridad`
+
+Se aplica a los grupos `automatizacion`, `monitorizacion`, `dmz` y `datos` (los LXC/VMs Debian 12). Proxmox, PBS y OPNsense quedan fuera porque tienen su propio firewall.
+
+1. **Paquetes**: `sudo`, `openssh-server`, `nftables`, `unattended-upgrades`.
+2. **Usuario `debian`**: miembro de `sudo`, sin contraseña utilizable, solo entra con tu clave Ed25519.
+3. **SSH** (`/etc/ssh/sshd_config.d/10-aprop.conf`): sin `root`, sin contraseña, solo clave pública, `AllowUsers debian`, 3 intentos. Se valida con `sshd -t` antes de aplicarlo.
+4. **Firewall nftables**: entrada denegada por defecto. Solo se permite SSH desde gestión, `node_exporter` (9100) desde Prometheus y los puertos de cada grupo (tabla de la sección 3 de `arquitectura.md`). Se valida con `nft -c` antes de aplicarlo.
+5. **Actualizaciones automáticas** de seguridad diarias, sin reinicio automático.
+6. **Zona horaria** `Europe/Madrid`.
+
+Es **idempotente**: la segunda ejecución debe terminar con `changed=0`.
+
+## 3. Preparación (una vez, en el Linux del dual boot)
+
+```bash
+# Ansible reciente (el de apt puede ser antiguo)
+sudo apt install -y pipx git && pipx ensurepath
+pipx install --include-deps ansible
+pipx inject ansible ansible-lint        # opcional, para el lint
+
+cd ~/A-ProP && git pull
+ansible-galaxy collection install -r requirements.yml
+
+# Clave SSH del administrador (si no la tienes ya)
+[ -f ~/.ssh/id_ed25519 ] || ssh-keygen -t ed25519 -C "admin-aprop"
+```
+
+El PC está en la red *host-only* `192.168.56.0/24` (normalmente `192.168.56.1`), que es la red de gestión, así que puede hacer de controlador de Ansible mientras no exista el bastión.
+
+## 4. Crear los contenedores en Proxmox
+
+```bash
+scp ~/.ssh/id_ed25519.pub scripts/crear_lxc.sh root@192.168.56.10:/root/
+ssh root@192.168.56.10
+
+./crear_lxc.sh -l                                   # ver la tabla de CTs
+./crear_lxc.sh -n bastion-ansible prometheus-srv    # simulación
+./crear_lxc.sh -k /root/id_ed25519.pub bastion-ansible prometheus-srv
+```
+
+Sin argumentos crea los seis. Los de DMZ y datos (`2xx` y `4xx`) necesitan OPNsense desplegado para tener salida, así que la primera prueba se hace con los dos de gestión. Si un CT ya existe, el script lo salta.
+
+## 5. Ejecutar el playbook
+
+```bash
+cd ~/A-ProP
+
+# 1) Conectividad. Los CT recién creados solo tienen root con tu clave
+ansible automatizacion,monitorizacion -m ping -e ansible_user=root
+
+# 2) Primera ejecución como root: crea el usuario debian y cierra root
+ansible-playbook playbooks/site.yml --limit automatizacion,monitorizacion -e ansible_user=root
+
+# 3) A partir de aquí, siempre como debian (el del inventario)
+ansible-playbook playbooks/site.yml --limit automatizacion,monitorizacion
+
+# Simulación sin cambiar nada y ver diferencias
+ansible-playbook playbooks/site.yml --check --diff
+```
+
+Para llegar a DMZ y datos desde el PC, cuando OPNsense esté listo:
+
+```bash
+sudo ip route add 192.168.20.0/24 via 192.168.56.10
+sudo ip route add 192.168.40.0/24 via 192.168.56.10
+```
+
+## 6. Verificación
+
+```bash
+ssh root@192.168.56.11                 # Permission denied (publickey): root bloqueado
+ssh debian@192.168.56.11 'sudo sshd -T | grep -E "^(permitrootlogin|passwordauthentication)"'
+#   permitrootlogin no
+#   passwordauthentication no
+ssh debian@192.168.56.11 'sudo nft list chain inet filter input'   # policy drop + reglas
+ssh debian@192.168.56.11 'timedatectl | grep "Time zone"'           # Europe/Madrid
+ssh debian@192.168.56.11 'systemctl is-enabled unattended-upgrades' # enabled
+```
+
+## 7. Problemas habituales
+
+| Síntoma | Causa y solución |
+|---------|------------------|
+| `No inventory was parsed` | No estás en la raíz del repo o Ansible ignora `ansible.cfg` por permisos: `export ANSIBLE_CONFIG=$PWD/ansible.cfg` |
+| `No hay clave pública válida…` | Falta `~/.ssh/id_ed25519.pub` en el controlador |
+| `Permission denied` como root tras el primer despliegue | Es lo esperado: usa `debian` (sin `-e ansible_user=root`) |
+| Te quedas sin SSH | Entra por consola desde Proxmox: `pct enter 111` |
+| Un host con Docker pierde red | Docker gestiona sus propias reglas: pon `seguridad_firewall_activo: false` en ese host |

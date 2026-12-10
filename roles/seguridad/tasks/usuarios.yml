@@ -1,0 +1,27 @@
+---
+- name: Crear el usuario administrador
+  ansible.builtin.user:
+    name: "{{ seguridad_admin_usuario }}"
+    shell: "{{ seguridad_admin_shell }}"
+    groups: sudo
+    append: true
+    create_home: true
+    # Sin contraseña utilizable: solo se entra con clave SSH
+    password: "!"
+    update_password: on_create
+
+- name: Autorizar las claves SSH del administrador
+  ansible.posix.authorized_key:
+    user: "{{ seguridad_admin_usuario }}"
+    key: "{{ seguridad_admin_claves_ssh | join('\n') }}"
+    exclusive: true
+    state: present
+
+- name: Permisos sudo del administrador
+  ansible.builtin.template:
+    src: sudoers_admin.j2
+    dest: "/etc/sudoers.d/90-{{ seguridad_admin_usuario }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s

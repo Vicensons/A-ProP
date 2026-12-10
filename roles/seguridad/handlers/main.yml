@@ -1,0 +1,10 @@
+---
+- name: Reiniciar ssh
+  ansible.builtin.service:
+    name: ssh
+    state: restarted
+
+- name: Recargar nftables
+  ansible.builtin.service:
+    name: nftables
+    state: reloaded
