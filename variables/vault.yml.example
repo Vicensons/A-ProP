@@ -1,0 +1,7 @@
+# Plantilla de variables sensibles para Ansible Vault.
+# NO rellenar aquí: copiar a variables/vault.yml (ignorado por Git) y cifrar:
+#   cp variables/vault.yml.example variables/vault.yml
+#   ansible-vault encrypt variables/vault.yml
+vault_db_password: "<CONTRASEÑA_POSTGRESQL>"
+vault_grafana_admin_password: "<CONTRASEÑA_ADMIN_GRAFANA>"
+vault_vpn_preshared_key: "<CLAVE_PRECOMPARTIDA_WIREGUARD>"

@@ -1,0 +1,13 @@
+# Secretos de Ansible Vault (solo se versiona la plantilla .example)
+variables/vault.yml
+*.vault-pass
+.vault_pass*
+
+# Certificados y claves privadas
+*.key
+*.pem
+
+# Ficheros temporales
+*.retry
+*.swp
+.DS_Store
