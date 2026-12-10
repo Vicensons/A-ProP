@@ -1,7 +1,13 @@
 ---
+# La plantilla LXC trae una caché de apt antigua que apunta a versiones ya
+# retiradas del mirror (404). Se refresca siempre antes de instalar; no cuenta
+# como cambio para que la segunda ejecución siga dando changed=0.
+- name: Actualizar la caché de apt
+  ansible.builtin.apt:
+    update_cache: true
+  changed_when: false
+
 - name: Instalar paquetes base de seguridad
   ansible.builtin.apt:
     name: "{{ seguridad_paquetes }}"
     state: present
-    update_cache: true
-    cache_valid_time: 3600

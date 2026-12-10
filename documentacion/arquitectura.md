@@ -133,6 +133,7 @@ iface vmbr4 inet manual
 
 Notas de diseño:
 
+- Los LXC de gestión (`192.168.56.0/24`, puerta de enlace Proxmox `.10`) salen a Internet gracias al `MASQUERADE` del `post-up` de `vmbr1`. Sin esa regla no pueden hacer `apt` (comprobado al desplegar el bastión y Prometheus con Ansible). Para añadirla en caliente, sin reiniciar la red: `iptables -t nat -A POSTROUTING -s 192.168.56.0/24 -o vmbr0 -j MASQUERADE`.
 - `vmbr3` y `vmbr4` no tienen IP en Proxmox. Así el hipervisor no puede saltarse el firewall y todo el tráfico de la DMZ y de los datos pasa por OPNsense.
 - OPNsense hace NAT de la DMZ y de los datos hacia su WAN (`192.168.10.2`), y Proxmox hace NAT de `192.168.10.0/24` hacia `vmbr0`. Es un doble NAT, aceptable en el laboratorio.
 - Las rutas estáticas permiten que la red de gestión (Prometheus, bastión, PBS) llegue a la DMZ y a los datos a través de OPNsense, que filtra ese tráfico.

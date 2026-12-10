@@ -43,6 +43,8 @@ ansible-galaxy collection install -r requirements.yml
 [ -f ~/.ssh/id_ed25519 ] || ssh-keygen -t ed25519 -C "admin-aprop"
 ```
 
+Si no puedes instalar Ansible en el PC, puedes lanzarlo desde el propio nodo Proxmox como `root` (`apt install ansible git`): también está en la red de gestión.
+
 El PC está en la red *host-only* `192.168.56.0/24` (normalmente `192.168.56.1`), que es la red de gestión, así que puede hacer de controlador de Ansible mientras no exista el bastión.
 
 ## 4. Crear los contenedores en Proxmox
@@ -54,6 +56,14 @@ ssh root@192.168.56.10
 ./crear_lxc.sh -l                                   # ver la tabla de CTs
 ./crear_lxc.sh -n bastion-ansible prometheus-srv    # simulación
 ./crear_lxc.sh -k /root/id_ed25519.pub bastion-ansible prometheus-srv
+```
+
+**Requisito:** los CT de gestión salen a Internet por NAT de Proxmox. Comprueba que existe la regla y, si no, añádela y déjala fija en el `post-up` de `vmbr1` (ver `arquitectura.md`, apartado 2):
+
+```bash
+iptables -t nat -S POSTROUTING | grep 192.168.56.0/24 \
+  || iptables -t nat -A POSTROUTING -s 192.168.56.0/24 -o vmbr0 -j MASQUERADE
+sysctl net.ipv4.ip_forward     # = 1
 ```
 
 Sin argumentos crea los seis. Los de DMZ y datos (`2xx` y `4xx`) necesitan OPNsense desplegado para tener salida, así que la primera prueba se hace con los dos de gestión. Si un CT ya existe, el script lo salta.
@@ -103,5 +113,6 @@ ssh debian@192.168.56.11 'systemctl is-enabled unattended-upgrades' # enabled
 | `No hay clave pública válida…` | Falta `~/.ssh/id_ed25519.pub` en el controlador |
 | `Permission denied` como root tras el primer despliegue | Es lo esperado: usa `debian` (sin `-e ansible_user=root`) |
 | El script avisa de que no pudo instalar `python3` en el CT 111/112 | Falta el NAT de gestión en Proxmox: `iptables -t nat -S POSTROUTING` debe mostrar `192.168.56.0/24` (ver `arquitectura.md`, apartado 2) |
+| `404 Not Found` al instalar paquetes | Caché de apt vieja de la plantilla: el rol ya hace `apt update` antes de instalar; asegúrate de tener la última versión de la rama |
 | Te quedas sin SSH | Entra por consola desde Proxmox: `pct enter 111` |
 | Un host con Docker pierde red | Docker gestiona sus propias reglas: pon `seguridad_firewall_activo: false` en ese host |
