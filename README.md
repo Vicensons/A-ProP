@@ -18,11 +18,11 @@ Desplegar, configurar y mantener de forma automatizada, idempotente y segura un 
 ---
 
 ## 3. Tecnologías Utilizadas
-* **Virtualización:** Proxmox VE 8.x (arquitectura híbrida KVM + contenedores ligeros LXC).
-* **Sistema Operativo:** Debian 12 Bookworm.
+* **Virtualización:** Proxmox VE 9.3 (nodo `pve-edge-01`, PVE 9.3.1 sobre VirtualBox; arquitectura híbrida KVM + contenedores ligeros LXC).
+* **Sistema Operativo:** Debian 13 Trixie en el hipervisor (base oficial de PVE 9.x) y Debian 12 Bookworm en los contenedores LXC y máquinas virtuales.
 * **Automatización e IaC:** Ansible + Bash Shell Scripts + Ansible Vault (cifrado AES-256).
 * **Ingesta y Base de Datos:** Broker MQTT (EMQX / Mosquitto) + PostgreSQL 16 con extensión TimescaleDB.
-* **Servidor Web y Visualización:** Nginx (Proxy Inverso + TLS 1.3) + Grafana.
+* **Servidor Web y Visualización:** Nginx (Proxy Inverso + TLS 1.2/1.3, redirección HTTP→HTTPS) + Grafana.
 * **Seguridad Perimetral y VPN:** Firewall OPNsense (KVM), segmentación VLAN 802.1Q y VPN WireGuard.
 * **Monitorización y Respaldo:** Prometheus + Node Exporter + Proxmox Backup Server (PBS) bajo estrategia 3-2-1.
 
@@ -40,7 +40,43 @@ aprop-infraestructura/
 │   ├── servicios_web/      # Configuración de Nginx, TLS y paneles Grafana
 │   └── firewall/           # Reglas de filtrado, segmentación VLAN y WireGuard
 ├── variables/              # Variables globales y secretos cifrados con Ansible Vault
+│   └── vault.yml.example   # Plantilla de secretos (vault.yml real fuera de Git)
 ├── plantillas/             # Archivos de configuración dinámicos en formato Jinja2 (.j2)
 ├── inventario/             # Definición de nodos, grupos e IPs por VLAN (inventory.ini)
 ├── documentacion/          # Memorias técnicas, diagramas de red y guías de despliegue
+│   ├── arquitectura.md     # Arquitectura de sistemas y red desplegada
+│   └── flujo_git.md        # Flujo de trabajo en Git y GitHub
 └── README.md               # Documentación principal del repositorio
+```
+
+---
+
+## 5. Gestión de secretos (Ansible Vault)
+El fichero real `variables/vault.yml` **no se versiona** (está en `.gitignore`). En el repositorio solo existe la plantilla `variables/vault.yml.example`.
+
+```bash
+# 1. Crear el fichero de secretos a partir de la plantilla
+cp variables/vault.yml.example variables/vault.yml
+
+# 2. Editar los valores reales
+nano variables/vault.yml
+
+# 3. Cifrarlo con AES-256 (pide una contraseña de Vault)
+ansible-vault encrypt variables/vault.yml
+
+# 4. Comprobar que está cifrado (debe empezar por $ANSIBLE_VAULT;1.1;AES256)
+head -1 variables/vault.yml
+
+# Editar o ver más adelante
+ansible-vault edit variables/vault.yml
+ansible-vault view variables/vault.yml
+
+# 5. Ejecutar el playbook pidiendo la contraseña de Vault
+ansible-playbook -i inventario/inventory.ini playbooks/site.yml --ask-vault-pass
+```
+
+---
+
+## 6. Documentación
+* [Arquitectura de sistemas y red](documentacion/arquitectura.md)
+* [Flujo de trabajo en Git y GitHub](documentacion/flujo_git.md)
