@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+# Bastionado SSH de A ProP (ENS: acceso solo con clave y sin root directo)
+Port {{ seguridad_ssh_puerto }}
+PermitRootLogin {{ seguridad_ssh_permitir_root }}
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+AuthenticationMethods publickey
+AllowUsers {{ seguridad_ssh_usuarios_permitidos | join(' ') }}
+MaxAuthTries {{ seguridad_ssh_max_intentos }}
+LoginGraceTime 30
+ClientAliveInterval 300
+ClientAliveCountMax 2
+X11Forwarding no
+AllowAgentForwarding no
+PermitTunnel no
+LogLevel VERBOSE

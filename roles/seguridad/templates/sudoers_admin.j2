@@ -1,0 +1,2 @@
+# {{ ansible_managed }}
+{{ seguridad_admin_usuario }} ALL=(ALL:ALL) {{ 'NOPASSWD: ' if seguridad_sudo_sin_password | bool else '' }}ALL

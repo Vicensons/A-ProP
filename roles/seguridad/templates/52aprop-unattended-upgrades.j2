@@ -1,0 +1,6 @@
+// {{ ansible_managed }}
+// Se suma a 50unattended-upgrades (que ya instala los parches de Debian-Security).
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "{{ 'true' if seguridad_auto_reboot | bool else 'false' }}";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ seguridad_auto_reboot_hora }}";
+Unattended-Upgrade::SyslogEnable "true";

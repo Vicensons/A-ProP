@@ -1,0 +1,4 @@
+---
+seguridad_nft_reglas_grupo:
+  - { puerto: 80, comentario: "HTTP (redirige a HTTPS)" }
+  - { puerto: 443, comentario: "HTTPS dashboard" }

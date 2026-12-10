@@ -1,0 +1,24 @@
+name: Lint
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar herramientas
+        run: pip install ansible ansible-lint
+      - name: Clave SSH de prueba (la lee group_vars/all.yml)
+        run: mkdir -p ~/.ssh && ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519
+      - name: ansible-lint
+        run: ansible-lint
+      - name: Comprobación de sintaxis
+        run: ansible-playbook playbooks/site.yml --syntax-check
+      - name: shellcheck
+        run: shellcheck scripts/*.sh

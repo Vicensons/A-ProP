@@ -33,3 +33,23 @@ pct exec 100 -- apt update             # descarga índices de deb.debian.org sin
 > ⚠️ No se usa `ping` porque la red del centro bloquea el ICMP saliente, así que `ping 8.8.8.8` falla aunque haya conexión. `apt update` lo demuestra por TCP y además comprueba que el DNS funciona.
 
 **Pendiente:** los nombres internos `*.aprop.local` se resolverán con el DNS de OPNsense (issue #8).
+
+---
+
+## Issue #7 — Automatización: Ansible + Bash
+
+**Qué se ha hecho:** un script Bash (`scripts/crear_lxc.sh`) crea en Proxmox los contenedores Debian 12 de la arquitectura con `pct create`, cada uno con su IP, puente, CPU, RAM y disco. Después, el playbook `playbooks/site.yml` con el rol `seguridad` los deja todos bastionados igual: usuario `debian` con `sudo` y clave SSH, SSH sin `root` ni contraseña, firewall `nftables` que deniega todo lo no permitido, actualizaciones de seguridad automáticas y hora de Madrid. Así la infraestructura se reconstruye desde el repositorio (Infraestructura como Código) y todos los nodos cumplen la misma política del ENS sin tocarlos a mano. Ejecutarlo dos veces no cambia nada (idempotencia). Guía completa en [ansible.md](ansible.md).
+
+**Cómo demostrarlo:**
+```bash
+# En Proxmox: crear los contenedores de gestión
+./crear_lxc.sh -k /root/id_ed25519.pub bastion-ansible prometheus-srv   # "CT 111 (bastion-ansible) creado y arrancado"
+
+# En el PC: la segunda ejecución debe terminar con changed=0 y failed=0
+ansible-playbook playbooks/site.yml --limit automatizacion,monitorizacion
+
+# En el PC: root ya no entra y el firewall deniega por defecto
+ssh root@192.168.56.11                                              # Permission denied (publickey)
+ssh debian@192.168.56.11 'sudo nft list chain inet filter input'    # policy drop + "SSH desde gestion"
+```
+> 📸 Captura: …

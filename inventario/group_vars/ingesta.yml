@@ -1,0 +1,4 @@
+---
+seguridad_nft_reglas_grupo:
+  - { puerto: 8883, comentario: "MQTTS sensores IoT" }
+  - { puerto: 1883, origen: "{{ red_datos }}", comentario: "MQTT sin TLS solo en la zona de datos" }

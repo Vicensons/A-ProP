@@ -1,0 +1,32 @@
+---
+# Variables comunes a todos los hosts del inventario.
+# Ansible carga este fichero porque está junto a inventory.ini (inventario/group_vars/).
+
+# --- Redes del laboratorio (ver documentacion/arquitectura.md) ---
+red_gestion: 192.168.56.0/24
+red_transito: 192.168.10.0/24
+red_dmz: 192.168.20.0/24
+red_datos: 192.168.40.0/24
+
+# --- Rol seguridad ---
+# Usuario administrador que usa Ansible después del primer despliegue.
+# Coincide con ansible_user=debian del inventario.
+seguridad_admin_usuario: debian
+
+# Claves públicas autorizadas para el administrador. Por defecto, la Ed25519
+# del equipo desde el que se lanza Ansible.
+seguridad_admin_claves_ssh:
+  - "{{ lookup('ansible.builtin.file', lookup('ansible.builtin.env', 'HOME') + '/.ssh/id_ed25519.pub') }}"
+
+seguridad_zona_horaria: Europe/Madrid
+
+# Mirror de Debian: el proxy del centro sirve índices viejos de deb.debian.org
+seguridad_apt_mirror: ftp.es.debian.org
+
+# SSH solo desde la red de gestión (bastión y PC del administrador)
+seguridad_ssh_redes_permitidas:
+  - "{{ red_gestion }}"
+
+# Reglas comunes: Prometheus recoge node_exporter en todos los nodos
+seguridad_nft_reglas_comunes:
+  - { puerto: 9100, origen: 192.168.56.12, comentario: "node_exporter desde Prometheus" }

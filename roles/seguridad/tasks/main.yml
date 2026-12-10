@@ -1,0 +1,38 @@
+---
+- name: Comprobar que el sistema es Debian 12
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Debian'
+      - ansible_facts['distribution_major_version'] == '12'
+    fail_msg: "El rol seguridad solo está probado en Debian 12 (encontrado: {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_version'] }})"
+    quiet: true
+
+- name: Comprobar que hay al menos una clave SSH para el administrador
+  ansible.builtin.assert:
+    that:
+      - seguridad_admin_claves_ssh | length > 0
+      - seguridad_admin_claves_ssh | select('match', '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-)') | list | length > 0
+    fail_msg: >-
+      No hay clave pública válida en seguridad_admin_claves_ssh. Sin ella, al
+      desactivar la contraseña y el login de root te quedarías sin acceso SSH.
+    quiet: true
+
+- name: Paquetes
+  ansible.builtin.import_tasks: paquetes.yml
+
+- name: Usuario administrador
+  ansible.builtin.import_tasks: usuarios.yml
+
+- name: Bastionado de SSH
+  ansible.builtin.import_tasks: ssh.yml
+
+- name: Firewall nftables
+  ansible.builtin.import_tasks: firewall.yml
+  when: seguridad_firewall_activo | bool
+
+- name: Actualizaciones automáticas
+  ansible.builtin.import_tasks: actualizaciones.yml
+
+- name: Zona horaria
+  community.general.timezone:
+    name: "{{ seguridad_zona_horaria }}"

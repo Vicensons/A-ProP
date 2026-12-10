@@ -1,0 +1,22 @@
+---
+- name: Activar las actualizaciones automáticas diarias
+  ansible.builtin.template:
+    src: 20auto-upgrades.j2
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Política de unattended-upgrades de A ProP
+  ansible.builtin.template:
+    src: 52aprop-unattended-upgrades.j2
+    dest: /etc/apt/apt.conf.d/52aprop-unattended-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Servicio unattended-upgrades activo y habilitado
+  ansible.builtin.service:
+    name: unattended-upgrades
+    state: started
+    enabled: true

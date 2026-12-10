@@ -1,0 +1,31 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# Firewall de host de {{ inventory_hostname }}: se deniega toda entrada no permitida.
+
+flush ruleset
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        ct state established,related accept
+        ct state invalid drop
+        iif "lo" accept
+        meta l4proto { icmp, ipv6-icmp } limit rate 10/second accept
+
+        ip saddr { {{ seguridad_ssh_redes_permitidas | join(', ') }} } tcp dport {{ seguridad_ssh_puerto }} accept comment "SSH desde gestion"
+{% for regla in seguridad_nft_reglas_comunes + seguridad_nft_reglas_grupo %}
+        {% if regla.origen is defined %}ip saddr {{ regla.origen }} {% endif %}{{ regla.proto | default('tcp') }} dport {{ regla.puerto }} accept comment "{{ regla.comentario | default('regla ' ~ regla.puerto) }}"
+{% endfor %}
+
+        limit rate 5/minute log prefix "nft-drop: " level info
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}

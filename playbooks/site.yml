@@ -1,1 +1,12 @@
+---
+# Playbook maestro de A ProP.
+# Uso: ansible-playbook playbooks/site.yml   (desde la raíz del repositorio)
 
+- name: Bastionado base de los LXC y VMs Debian 12
+  # Proxmox, PBS y OPNsense quedan fuera: tienen su propio firewall y gestión.
+  hosts: automatizacion:monitorizacion:dmz:datos
+  become: true
+  gather_facts: true
+  roles:
+    - role: seguridad
+      tags: [seguridad]
