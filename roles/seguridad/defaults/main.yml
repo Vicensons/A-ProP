@@ -8,6 +8,10 @@ seguridad_admin_claves_ssh: []
 # sudo sin contraseña: el usuario no tiene contraseña y solo entra con clave SSH
 seguridad_sudo_sin_password: true
 
+# Mirror de Debian (sustituye a deb.debian.org; security.debian.org no se toca).
+# Pon deb.debian.org para dejar el oficial.
+seguridad_apt_mirror: ftp.es.debian.org
+
 # Paquetes base del bastionado
 seguridad_paquetes:
   - sudo

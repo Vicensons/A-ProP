@@ -23,7 +23,7 @@ Se aplica a los grupos `automatizacion`, `monitorizacion`, `dmz` y `datos` (los 
 2. **Usuario `debian`**: miembro de `sudo`, sin contraseña utilizable, solo entra con tu clave Ed25519.
 3. **SSH** (`/etc/ssh/sshd_config.d/10-aprop.conf`): sin `root`, sin contraseña, solo clave pública, `AllowUsers debian`, 3 intentos. Se valida con `sshd -t` antes de aplicarlo.
 4. **Firewall nftables**: entrada denegada por defecto. Solo se permite SSH desde gestión, `node_exporter` (9100) desde Prometheus y los puertos de cada grupo (tabla de la sección 3 de `arquitectura.md`). Se valida con `nft -c` antes de aplicarlo.
-5. **Actualizaciones automáticas** de seguridad diarias, sin reinicio automático.
+5. **Mirror de Debian** `ftp.es.debian.org` (variable `seguridad_apt_mirror`) y **actualizaciones automáticas** de seguridad diarias, sin reinicio automático.
 6. **Zona horaria** `Europe/Madrid`.
 
 Es **idempotente**: la segunda ejecución debe terminar con `changed=0`.
@@ -113,6 +113,6 @@ ssh debian@192.168.56.11 'systemctl is-enabled unattended-upgrades' # enabled
 | `No hay clave pública válida…` | Falta `~/.ssh/id_ed25519.pub` en el controlador |
 | `Permission denied` como root tras el primer despliegue | Es lo esperado: usa `debian` (sin `-e ansible_user=root`) |
 | El script avisa de que no pudo instalar `python3` en el CT 111/112 | Falta el NAT de gestión en Proxmox: `iptables -t nat -S POSTROUTING` debe mostrar `192.168.56.0/24` (ver `arquitectura.md`, apartado 2) |
-| `404 Not Found` al instalar paquetes | Caché de apt vieja de la plantilla: el rol ya hace `apt update` antes de instalar; asegúrate de tener la última versión de la rama |
+| `404 Not Found` al instalar paquetes, incluso tras `apt update` | El proxy del centro sirve índices viejos de `deb.debian.org`. El rol y `crear_lxc.sh` cambian el mirror a `ftp.es.debian.org` (variable `seguridad_apt_mirror` en `group_vars/all.yml`, o `APT_MIRROR=… ./crear_lxc.sh` en el script). Prueba a mano: `pct exec 111 -- apt update` |
 | Te quedas sin SSH | Entra por consola desde Proxmox: `pct enter 111` |
 | Un host con Docker pierde red | Docker gestiona sus propias reglas: pon `seguridad_firewall_activo: false` en ese host |

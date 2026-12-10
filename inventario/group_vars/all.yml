@@ -20,6 +20,9 @@ seguridad_admin_claves_ssh:
 
 seguridad_zona_horaria: Europe/Madrid
 
+# Mirror de Debian: el proxy del centro sirve índices viejos de deb.debian.org
+seguridad_apt_mirror: ftp.es.debian.org
+
 # SSH solo desde la red de gestión (bastión y PC del administrador)
 seguridad_ssh_redes_permitidas:
   - "{{ red_gestion }}"

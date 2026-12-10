@@ -28,6 +28,7 @@ CONTENEDORES=(
 ALMACEN_PLANTILLAS="${ALMACEN_PLANTILLAS:-local}"     # donde se guardan las plantillas
 ALMACEN_DISCOS="${ALMACEN_DISCOS:-local-lvm}"         # donde van los rootfs
 PLANTILLA_PATRON="debian-12-standard"
+APT_MIRROR="${APT_MIRROR:-ftp.es.debian.org}"          # sustituye a deb.debian.org en los CT
 CLAVE_SSH=""
 SIMULAR=0
 
@@ -102,6 +103,7 @@ crear_ct() {
   # Ansible necesita python3 en el destino
   if (( ! SIMULAR )); then
     sleep 5
+    pct exec "$ctid" -- sh -c "sed -i -E 's#https?://deb\\.debian\\.org/#http://${APT_MIRROR}/#' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true"
     if ! pct exec "$ctid" -- sh -c 'command -v python3 >/dev/null || (apt-get update -qq && apt-get install -y -qq python3)'; then
       aviso "CT $ctid: no se pudo instalar python3 (¿sin salida a Internet? DMZ y datos necesitan OPNsense)"
     fi
