@@ -16,6 +16,7 @@ Salvo que se indique otra cosa, los comandos se lanzan en la shell de Proxmox (`
 | 6 | Deduplicación y verificación en PBS | ✅ **~98 %** de los datos reutilizados y verificación **OK** |
 | 7 | Tareas programadas de copia y mantenimiento | ✅ Backup L-V 18:30 (`repeat-missed`), GC L-V 19:00 y verify L-V 19:15 |
 | 8 | Recuperación tras una caída no planificada de VirtualBox | ✅ Arranque ordenado sin intervención: VM 200, CT 140, 101, 112 y 111 |
+| 9 | Copia externa 3-2-1 en el PC y restauración desde ella | ⏳ Pendiente de ejecutar |
 
 ---
 
@@ -199,3 +200,39 @@ ssh debian@192.168.56.12 "curl -s localhost:9090/api/v1/targets" \
 **Mitigación:** `onboot` con OPNsense primero y copias diarias en PBS (L-V 18:30 con `repeat-missed`, que lanza la copia perdida al volver a encender). El riesgo de fondo, la virtualización anidada en VirtualBox, desaparece en producción con Proxmox sobre hardware físico. Ver *Riesgos y mejoras pendientes* en el README.
 
 > La IP de `vmbr0` la asigna el DHCP del colegio (hoy `10.112.206.31`) y puede cambiar entre arranques: comprobarla con `ip -br addr show vmbr0`.
+
+---
+
+## 9. Copia externa (regla 3-2-1) y restauración desde ella
+
+**Objetivo:** tener una tercera copia fuera de la VM de Proxmox (el *Guru Meditation* de VirtualBox demostró que el disco virtual no es fiable como única ubicación) y demostrar que se restaura **sin PBS**.
+
+| Copia | Dónde | Medio |
+|-------|-------|-------|
+| 1 | CT/VM en `local-lvm` | Disco virtual de la VM de Proxmox |
+| 2 | PBS, datastore `aprop` (CT 140) | El mismo disco virtual |
+| 3 | `~/aprop-copia-externa` en el PC Ubuntu (y opcional un USB) | Disco del PC, fuera de la VM |
+
+El PC tira de Proxmox por SSH, sin sudo: `vzdump <ID> --stdout --mode snapshot | zstd` corre en `pve-edge-01` y el flujo llega directo a un fichero del PC (en Proxmox no se escribe nada). Se guarda un `.sha256` por volcado y se conservan las 2 últimas copias de cada guest. El CT 140 (PBS) no se incluye porque contiene la copia 2 entera.
+
+**Procedimiento** (todo en el PC Ubuntu, en `~/A-ProP`):
+
+```bash
+# Copia externa de 101, 111, 112 y 200 (pide la contraseña de root de Proxmox una vez)
+scripts/copia_externa.sh
+ls -lh ~/aprop-copia-externa/ && tail -n 8 ~/aprop-copia-externa/copia_externa.log
+
+# Restauración desde la copia externa en el CT 199, sin red; arranca, muestra hostname y se destruye
+scripts/restaurar_copia_externa.sh ~/aprop-copia-externa/vzdump-lxc-101-*.tar.zst
+```
+
+Para dejarla programada (L-V 19:30, tras backup, GC y verify de PBS) hace falta una clave SSH, sin sudo:
+
+```bash
+ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519   # solo si no existe
+ssh-copy-id root@192.168.56.10
+(crontab -l 2>/dev/null; echo '30 19 * * 1-5 $HOME/A-ProP/scripts/copia_externa.sh >/dev/null 2>&1') | crontab -
+```
+
+**Resultado:** *pendiente de ejecutar en el laboratorio.*
+
