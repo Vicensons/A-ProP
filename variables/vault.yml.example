@@ -3,6 +3,8 @@
 #   cp variables/vault.yml.example variables/vault.yml
 #   ansible-vault encrypt variables/vault.yml
 vault_db_password: "<CONTRASEÑA_POSTGRESQL>"
+# Usuario aprop_monitor (solo lectura, pg_monitor) con el que lee postgres_exporter
+vault_db_monitor_password: "<CONTRASEÑA_MONITORIZACION_POSTGRESQL>"
 vault_grafana_admin_password: "<CONTRASEÑA_ADMIN_GRAFANA>"
 vault_vpn_preshared_key: "<CLAVE_PRECOMPARTIDA_WIREGUARD>"
 # Usuario backup@pbs con el que Proxmox VE sube las copias a PBS

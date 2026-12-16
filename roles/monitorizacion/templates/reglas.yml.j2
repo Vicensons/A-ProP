@@ -8,5 +8,15 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "{% raw %}{{ $labels.instance }}{% endraw %} no responde"
+          summary: "{% raw %}{{ $labels.host }} ({{ $labels.instance }}){% endraw %} no responde"
           description: "El target {% raw %}{{ $labels.instance }}{% endraw %} del job {% raw %}{{ $labels.job }}{% endraw %} lleva caído más de {{ monitorizacion_alerta_caido_para }}."
+
+      # El exporter responde pero no puede conectar con PostgreSQL
+      - alert: PostgreSQLCaido
+        expr: pg_up == 0
+        for: {{ monitorizacion_alerta_caido_para }}
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL en {% raw %}{{ $labels.host }}{% endraw %} no responde"
+          description: "postgres_exporter de {% raw %}{{ $labels.instance }}{% endraw %} no puede conectar con la base de datos desde hace más de {{ monitorizacion_alerta_caido_para }}."

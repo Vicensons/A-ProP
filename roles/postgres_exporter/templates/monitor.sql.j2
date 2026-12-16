@@ -1,0 +1,16 @@
+-- {{ ansible_managed }}
+-- Usuario de monitorización: solo lectura de estadísticas (pg_monitor)
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ postgres_exporter_usuario }}') THEN
+    CREATE ROLE {{ postgres_exporter_usuario }} LOGIN;
+  END IF;
+END
+$$;
+
+ALTER ROLE {{ postgres_exporter_usuario }}
+  WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION
+  PASSWORD '{{ postgres_exporter_password | replace("'", "''") }}';
+ALTER ROLE {{ postgres_exporter_usuario }} SET default_transaction_read_only = on;
+GRANT pg_monitor TO {{ postgres_exporter_usuario }};
+GRANT CONNECT ON DATABASE {{ postgres_exporter_bd }} TO {{ postgres_exporter_usuario }};

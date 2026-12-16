@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: firewall_exporters
+  namespace: aprop
+  author: Vicente Ortiz Lluch
+  description: Tabla nftables propia que limita los puertos de los exporters a Prometheus
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+dependencies: []

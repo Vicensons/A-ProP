@@ -1,0 +1,14 @@
+---
+galaxy_info:
+  role_name: postgres_exporter
+  namespace: aprop
+  author: Vicente Ortiz Lluch
+  description: postgres_exporter (paquete Debian) con usuario de solo lectura pg_monitor
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+dependencies: []

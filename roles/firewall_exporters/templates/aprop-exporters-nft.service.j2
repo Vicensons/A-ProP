@@ -1,0 +1,15 @@
+# {{ ansible_managed }}
+[Unit]
+Description=A-ProP: limitar los puertos de los exporters a Prometheus (nftables)
+Wants=network-pre.target
+Before=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f {{ firewall_exporters_fichero }}
+ExecReload=/usr/sbin/nft -f {{ firewall_exporters_fichero }}
+ExecStop=/usr/sbin/nft delete table inet {{ firewall_exporters_tabla }}
+
+[Install]
+WantedBy=multi-user.target

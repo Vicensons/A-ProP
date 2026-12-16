@@ -1,0 +1,4 @@
+---
+# pbs-01 no lleva el rol seguridad: node_exporter (:9100) solo se deja abierto
+# a Prometheus con una tabla nftables propia (rol firewall_exporters).
+firewall_exporters_activo: true
