@@ -24,6 +24,9 @@ table inet {{ firewall_exporters_tabla }} {
     chain prerouting_docker {
         type filter hook prerouting priority -150; policy accept;
 
+        # Lo que sale del propio host (postgres_exporter a 127.0.0.1:5432, docker-proxy)
+        # vuelve a entrar por lo y también pasa por prerouting
+        iif "lo" accept comment "Trafico local (postgres_exporter)"
         iifname "docker0" accept comment "Trafico de los contenedores"
         iifname "br-*" accept comment "Trafico de los contenedores (redes Compose)"
         ip saddr { {{ firewall_exporters_docker_origenes | join(', ') }} } tcp dport { {{ firewall_exporters_docker_puertos | join(', ') }} } accept comment "Puertos Docker desde origenes permitidos"

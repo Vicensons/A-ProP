@@ -1,0 +1,11 @@
+---
+# Arranque automático de los invitados de Proxmox VE (qm/pct set --onboot --startup).
+# OPNsense (VM 200) arranca la primera y Proxmox espera 60 s antes del siguiente:
+# los CT tienen el gateway en OPNsense (192.168.30.1) y lo necesitan levantado.
+# Los invitados sin "order" arrancan después de los que lo tienen.
+#   tipo: qemu (VM) o lxc (CT)
+pve_arranque_invitados:
+  - id: 200
+    tipo: qemu
+    onboot: 1
+    startup: order=1,up=60

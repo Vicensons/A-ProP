@@ -18,7 +18,7 @@ simulador (/opt/aprop/simulador) ──MQTT 1883, usuario sensor──▶ Mosqui
 | Simulador de sensores | docker-01, `/opt/aprop/simulador` | `simulador` / `servicios.yml` | Contenedor Python (`aprop/simulador:<huella>`). Cada 5 s publica, por cada sensor `101`, `102` y `103`, `temperatura` (°C), `humedad` (%) y `consumo` (kW) en `aprop/<sensor>/<magnitud>` con QoS 1. Total: 108 mensajes/min |
 | Interruptor del simulador | `inventario/group_vars/docker.yml` | — | `simulador_activo: true` lo arranca; `false` para y borra el contenedor (los datos quedan) |
 | Usuario `grafana_lector` | TimescaleDB de docker-01 | `grafana_lector` / `monitorizacion.yml` | Solo `SELECT` en `lecturas`, `default_transaction_read_only = on`, `statement_timeout = 30s`, máx. 20 conexiones |
-| Filtro del 5432 | docker-01, tabla nftables `aprop_exporters` | `firewall_exporters` / `monitorizacion.yml` | Cadena `prerouting_docker`: el 5432 solo desde `192.168.56.12`. Los contenedores de docker-01 (ingesta, Adminer) siguen entrando |
+| Filtro del 5432 | docker-01, tabla nftables `aprop_exporters` | `firewall_exporters` / `monitorizacion.yml` | Cadena `prerouting_docker`: el 5432 solo desde `192.168.56.12`. El propio docker-01 (`postgres_exporter` por `127.0.0.1`) y sus contenedores (ingesta, Adminer) siguen entrando |
 | Data source `TimescaleDB` | prometheus-srv, `/etc/grafana/provisioning/datasources/aprop-timescaledb.yml` (`0640 root:grafana`) | `monitorizacion` | UID `aprop-timescaledb`, `192.168.56.30:5432`, BD `aprop`, TimescaleDB activado |
 | Dashboard `A-ProP IoT` | prometheus-srv, `/var/lib/grafana/dashboards/aprop-iot.json`, carpeta **A-ProP** | `monitorizacion` | UID `aprop-iot`, refresco 10 s |
 
@@ -199,8 +199,15 @@ printf '%s\n' "$GL" | pct exec 101 -- docker compose -f /opt/aprop/db/compose.ya
 
 ```bash
 pct exec 101 -- nft list chain inet aprop_exporters prerouting_docker
+# ... iif "lo" accept comment "Trafico local (postgres_exporter)"
 # ... ip saddr { 192.168.56.12 } tcp dport { 5432 } accept ...
 # ... tcp dport { 5432 } counter packets 0 bytes 0 drop ...
+
+# Desde el propio docker-01 (lo usa postgres_exporter): abierto
+pct exec 101 -- timeout 3 bash -c '</dev/tcp/127.0.0.1/5432' && echo ABIERTO || echo CERRADO
+# ABIERTO
+pct exec 101 -- curl -s 127.0.0.1:9187/metrics | grep '^pg_up'
+# pg_up 1
 
 # Desde Proxmox (192.168.56.10): bloqueado
 timeout 3 bash -c '</dev/tcp/192.168.56.30/5432' && echo ABIERTO || echo CERRADO
@@ -257,6 +264,7 @@ sql "DELETE FROM lecturas WHERE sensor_id IN (101, 102, 103);"
 | Falla la construcción de la imagen (`pip install`) | docker-01 no sale a Internet: comprueba el NAT (`pct exec 101 -- curl -sI https://pypi.org \| head -1`) |
 | Data source: `password authentication failed for user "grafana_lector"` | Relanza `--tags grafana_lector`: la comprobación entra con la contraseña del Vault y, si no puede, la vuelve a poner |
 | Data source: `dial tcp 192.168.56.30:5432: i/o timeout` | El filtro del 5432 no deja pasar a Grafana: revisa `firewall_exporters_docker_origenes` en `inventario/group_vars/docker.yml` y `pct exec 101 -- nft list table inet aprop_exporters` |
+| `docker-01:9187` caído en Prometheus (`pg_up` no responde) tras aplicar el filtro | Versión antigua de la tabla sin `iif "lo" accept`: relanza `monitorizacion.yml --tags firewall_exporters` |
 | Necesito entrar al 5432 desde otro equipo (DBeaver, bastión) | Añade su IP a `firewall_exporters_docker_origenes` en `inventario/group_vars/docker.yml` y relanza `monitorizacion.yml --tags firewall_exporters` |
 | Paneles en *No data* | Simulador parado (punto 8) o intervalo de tiempo sin datos. Si el selector **Sensor** está vacío, no hay lecturas en el último día |
 | El dashboard no aparece | `pct exec 112 -- ls -l /var/lib/grafana/dashboards/` debe mostrar `aprop-iot.json`; `pct exec 112 -- journalctl -u grafana-server -n 30` |

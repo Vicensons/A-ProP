@@ -36,7 +36,8 @@ aprop-infraestructura/
 │   ├── site.yml            # Playbook maestro que ejecuta todos los roles
 │   ├── servicios.yml       # docker-01
 │   ├── monitorizacion.yml  # exporters en todos los nodos + prometheus-srv
-│   └── backups.yml         # pbs-01 y pve-edge-01
+│   ├── backups.yml         # pbs-01 y pve-edge-01
+│   └── proxmox.yml         # pve-edge-01: arranque automático de VM 200 (OPNsense)
 ├── ansible.cfg             # Configuración de Ansible (inventario, roles, SSH)
 ├── requirements.yml        # Colecciones de Ansible necesarias
 ├── roles/                  # Módulos reutilizables organizados por función
@@ -54,6 +55,7 @@ aprop-infraestructura/
 │   ├── monitorizacion/     # Prometheus + Grafana (data sources Prometheus y TimescaleDB, dashboards)
 │   ├── pbs/                # Proxmox Backup Server: datastore, usuario y ACL
 │   ├── pve_backup/         # Storage PBS y tarea vzdump en Proxmox VE
+│   ├── pve_arranque/       # onboot y orden de arranque de VMs/CTs (OPNsense primero)
 │   ├── servicios_web/      # Configuración de Nginx, TLS y paneles Grafana
 │   └── firewall/           # Reglas de filtrado, segmentación VLAN y WireGuard
 ├── variables/              # Variables globales y secretos cifrados con Ansible Vault
@@ -113,6 +115,9 @@ ansible-vault encrypt variables/vault.yml
 
 # 1) Contenedores en Proxmox: scp scripts/crear_lxc.sh y tu clave .pub a root@192.168.56.10 y allí
 ./crear_lxc.sh -k /root/id_ed25519.pub docker-01 prometheus-srv pbs-01
+
+# 1b) Proxmox: OPNsense (VM 200) arranca la primera al encender (onboot, order=1, up=60)
+ansible-playbook playbooks/proxmox.yml
 
 # 2) Bastionado. Primera vez como root: crea el usuario debian y cierra root
 ansible-playbook playbooks/site.yml --tags seguridad --limit docker,monitorizacion -e ansible_user=root --ask-vault-pass
