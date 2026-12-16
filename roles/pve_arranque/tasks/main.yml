@@ -1,0 +1,29 @@
+---
+- name: Leer la configuración de los invitados
+  ansible.builtin.command:
+    argv: ["{{ 'qm' if item.tipo == 'qemu' else 'pct' }}", config, "{{ item.id }}"]
+  loop: "{{ pve_arranque_invitados }}"
+  loop_control:
+    label: "{{ item.tipo }} {{ item.id }}"
+  register: pve_arranque_config
+  changed_when: false
+  check_mode: false
+
+# Solo se cambia lo que no coincide (idempotente)
+- name: Fijar onboot y startup
+  ansible.builtin.command:
+    argv:
+      - "{{ 'qm' if item.item.tipo == 'qemu' else 'pct' }}"
+      - set
+      - "{{ item.item.id }}"
+      - --onboot
+      - "{{ item.item.onboot }}"
+      - --startup
+      - "{{ item.item.startup }}"
+  loop: "{{ pve_arranque_config.results }}"
+  loop_control:
+    label: "{{ item.item.tipo }} {{ item.item.id }}: onboot={{ item.item.onboot }} startup={{ item.item.startup }}"
+  when: >-
+    (item.stdout | regex_search('(?m)^onboot: (\S+)', '\\1') | default(['0'], true) | first) != (item.item.onboot | string)
+    or (item.stdout | regex_search('(?m)^startup: (\S+)', '\\1') | default([''], true) | first) != item.item.startup
+  changed_when: true

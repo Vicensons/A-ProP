@@ -1,0 +1,10 @@
+---
+# pve-edge-01: arranque automático y orden de arranque de los invitados
+# (OPNsense, VM 200, la primera: order=1, up=60). No necesita el Vault.
+- name: Arranque de los invitados en Proxmox VE
+  hosts: proxmox
+  become: true
+  gather_facts: false
+  roles:
+    - role: pve_arranque
+      tags: [pve_arranque]

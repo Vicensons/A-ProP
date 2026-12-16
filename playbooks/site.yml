@@ -3,6 +3,9 @@
 # Uso: ansible-playbook playbooks/site.yml --limit <grupos>   (desde la raíz del repositorio)
 # Orden de ejecución y primera vez: README.md, apartado 6.
 
+- name: Arranque de los invitados en Proxmox VE (VM 200 OPNsense la primera)
+  ansible.builtin.import_playbook: proxmox.yml
+
 - name: Bastionado base de los LXC y VMs Debian 12
   # Proxmox, PBS y OPNsense quedan fuera: tienen su propio firewall y gestión.
   hosts: automatizacion:monitorizacion:docker:dmz:datos

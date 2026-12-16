@@ -12,7 +12,7 @@ firewall_exporters_fichero: /etc/aprop/exporters.nft
 # Puertos que publica Docker (p. ej. 5432 de TimescaleDB) y que solo deben
 # alcanzar firewall_exporters_docker_origenes. El tráfico a un puerto publicado
 # lo redirige Docker (DNAT) a la IP del contenedor y NO pasa por la cadena input:
-# se filtra en prerouting, antes de la DNAT. El tráfico que llega de los
-# propios contenedores (docker0, br-*) no se toca.
+# se filtra en prerouting, antes de la DNAT. El tráfico del propio host (lo)
+# y el de los contenedores (docker0, br-*) no se toca.
 firewall_exporters_docker_puertos: []
 firewall_exporters_docker_origenes: [192.168.56.12]

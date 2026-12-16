@@ -166,6 +166,33 @@ nc -zv 192.168.40.10 5432                  # PostgreSQL alcanzable desde gestió
 >
 > El CT 100 de prueba (`192.168.10.100`) está hoy en la red de tránsito. Cuando OPNsense esté desplegado, ese contenedor se mueve a su zona (o se elimina), porque en `vmbr2` solo deben estar Proxmox y la WAN de OPNsense.
 
+### 2.2. Red actual de los CT de gestión y arranque de OPNsense
+
+Los CT de gestión tienen dos interfaces. `eth0` queda **solo para gestión** (PC, Ansible, Prometheus) y no lleva gateway. `eth1` está en `vmbr3` y **sale a Internet por OPNsense** (`192.168.30.1`).
+
+| CT | Nombre | `net0` / `eth0` (`vmbr1`, sin gw) | `net1` / `eth1` (`vmbr3`) | Gateway |
+|----|--------|-----------------------------------|---------------------------|---------|
+| 101 | `docker-01` | `192.168.56.30/24` | `192.168.30.30/24` | `192.168.30.1` (OPNsense) |
+| 111 | `bastion-ansible` | `192.168.56.11/24` | `192.168.30.11/24` | `192.168.30.1` |
+| 112 | `prometheus-srv` | `192.168.56.12/24` | `192.168.30.12/24` | `192.168.30.1` |
+| 140 | `pbs-01` | `192.168.56.40/24` | `192.168.30.40/24` | `192.168.30.1` |
+
+`scripts/crear_lxc.sh` crea así los CT nuevos. Un CT que ya existe se salta, así que en uno antiguo hay que hacerlo a mano. Ejemplo con el 101:
+
+```bash
+pct set 101 --net0 name=eth0,bridge=vmbr1,ip=192.168.56.30/24,firewall=1 \
+            --net1 name=eth1,bridge=vmbr3,ip=192.168.30.30/24,gw=192.168.30.1,firewall=1
+pct reboot 101
+pct exec 101 -- ip route        # default via 192.168.30.1 dev eth1
+```
+
+Como los CT dependen de OPNsense para salir, la **VM 200 (OPNsense) arranca la primera** al encender Proxmox, y Proxmox espera 60 s antes de arrancar el resto. Lo aplica el rol `pve_arranque`:
+
+```bash
+ansible-playbook playbooks/proxmox.yml       # qm set 200 --onboot 1 --startup order=1,up=60
+qm config 200 | grep -E '^(onboot|startup)'  # onboot: 1 / startup: order=1,up=60
+```
+
 ---
 
 ## 3. Política de firewall (OPNsense)

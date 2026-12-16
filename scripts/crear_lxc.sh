@@ -14,19 +14,22 @@ set -euo pipefail
 
 # ---------------------------------------------------------------------------
 # Tabla de contenedores:
-#   CTID hostname bridge IP/CIDR gateway cores RAM(MB) disco(GB) debian features
+#   CTID hostname bridge0 IP0/CIDR bridge1 IP1/CIDR gateway cores RAM(MB) disco(GB) debian features
 # El CTID codifica la zona: 1xx gestión, 2xx DMZ, 4xx datos.
+# Red de los CT de gestión: net0 (eth0) en vmbr1 sin gateway, solo para gestionar
+# desde el PC y Ansible; net1 (eth1) en vmbr3 con la salida por OPNsense (192.168.30.1).
+# bridge1/IP1 = "-": una sola interfaz (net0) y el gateway va en net0.
 # Docker en LXC sin privilegios necesita keyctl=1 además de nesting=1.
 # ---------------------------------------------------------------------------
 CONTENEDORES=(
-  "101 docker-01       vmbr1 192.168.56.30/24 192.168.56.10 2 2048 16  12 nesting=1,keyctl=1"
-  "111 bastion-ansible vmbr1 192.168.56.11/24 192.168.56.10 1 1024 15  12 nesting=1"
-  "112 prometheus-srv  vmbr1 192.168.56.12/24 192.168.56.10 1 2048 30  12 nesting=1"
-  "140 pbs-01          vmbr1 192.168.56.40/24 192.168.56.10 2 2048 20  13 nesting=1"
-  "210 nginx-proxy     vmbr3 192.168.20.10/24 192.168.20.1  1 1024 10  12 nesting=1"
-  "211 grafana-app     vmbr3 192.168.20.11/24 192.168.20.1  1 2048 20  12 nesting=1"
-  "410 timescale-db    vmbr4 192.168.40.10/24 192.168.40.1  4 8192 200 12 nesting=1"
-  "420 broker-mqtt     vmbr4 192.168.40.20/24 192.168.40.1  2 2048 30  12 nesting=1"
+  "101 docker-01       vmbr1 192.168.56.30/24 vmbr3 192.168.30.30/24 192.168.30.1 2 2048 16  12 nesting=1,keyctl=1"
+  "111 bastion-ansible vmbr1 192.168.56.11/24 vmbr3 192.168.30.11/24 192.168.30.1 1 1024 15  12 nesting=1"
+  "112 prometheus-srv  vmbr1 192.168.56.12/24 vmbr3 192.168.30.12/24 192.168.30.1 1 2048 30  12 nesting=1"
+  "140 pbs-01          vmbr1 192.168.56.40/24 vmbr3 192.168.30.40/24 192.168.30.1 2 2048 20  13 nesting=1"
+  "210 nginx-proxy     vmbr3 192.168.20.10/24 -     -                192.168.20.1 1 1024 10  12 nesting=1"
+  "211 grafana-app     vmbr3 192.168.20.11/24 -     -                192.168.20.1 1 2048 20  12 nesting=1"
+  "410 timescale-db    vmbr4 192.168.40.10/24 -     -                192.168.40.1 4 8192 200 12 nesting=1"
+  "420 broker-mqtt     vmbr4 192.168.40.20/24 -     -                192.168.40.1 2 2048 30  12 nesting=1"
 )
 
 ALMACEN_PLANTILLAS="${ALMACEN_PLANTILLAS:-local}"     # donde se guardan las plantillas
@@ -57,9 +60,9 @@ uso() {
 }
 
 listar() {
-  local formato='%-5s %-16s %-6s %-18s %-14s %5s %7s %6s %7s %s\n'
+  local formato='%-5s %-16s %-6s %-18s %-6s %-18s %-14s %5s %7s %6s %7s %s\n'
   # shellcheck disable=SC2059
-  printf "$formato" CTID HOSTNAME BRIDGE IP GATEWAY CORES RAM_MB DISCO DEBIAN FEATURES
+  printf "$formato" CTID HOSTNAME NET0 IP0 NET1 IP1 GATEWAY CORES RAM_MB DISCO DEBIAN FEATURES
   for linea in "${CONTENEDORES[@]}"; do
     # shellcheck disable=SC2086,SC2059
     printf "$formato" $linea
@@ -87,14 +90,27 @@ obtener_plantilla() {
 }
 
 crear_ct() {
-  local ctid=$1 nombre=$2 bridge=$3 ip=$4 gw=$5 cores=$6 ram=$7 disco=$8 features=${10} plantilla=${11}
+  local ctid=$1 nombre=$2 bridge0=$3 ip0=$4 bridge1=$5 ip1=$6 gw=$7 cores=$8 ram=$9 disco=${10} features=${12} plantilla=${13}
+  local redes=()
+
+  # Con dos interfaces, el gateway va solo en net1 (salida por OPNsense)
+  if [[ "$bridge1" == "-" ]]; then
+    redes=(--net0 "name=eth0,bridge=${bridge0},ip=${ip0},gw=${gw},firewall=1")
+  else
+    redes=(--net0 "name=eth0,bridge=${bridge0},ip=${ip0},firewall=1"
+           --net1 "name=eth1,bridge=${bridge1},ip=${ip1},gw=${gw},firewall=1")
+  fi
 
   if pct status "$ctid" &>/dev/null; then
     ok "CT $ctid ($nombre) ya existe: se salta"
     return
   fi
 
-  log "Creando CT $ctid ($nombre) en $bridge con IP $ip"
+  if [[ "$bridge1" == "-" ]]; then
+    log "Creando CT $ctid ($nombre): eth0 $bridge0 $ip0, gateway $gw"
+  else
+    log "Creando CT $ctid ($nombre): eth0 $bridge0 $ip0 (sin gateway), eth1 $bridge1 $ip1, gateway $gw"
+  fi
   ejecutar pct create "$ctid" "$plantilla" \
     --hostname "$nombre" \
     --unprivileged 1 \
@@ -103,7 +119,7 @@ crear_ct() {
     --memory "$ram" \
     --swap 512 \
     --rootfs "${ALMACEN_DISCOS}:${disco}" \
-    --net0 "name=eth0,bridge=${bridge},ip=${ip},gw=${gw},firewall=1" \
+    "${redes[@]}" \
     --nameserver "$DNS" \
     --searchdomain "$DOMINIO" \
     --ssh-public-keys "$CLAVE_SSH" \
@@ -157,11 +173,11 @@ main() {
       done
       (( encontrado )) || continue
     fi
-    if [[ -z "${plantillas[${campos[8]}]:-}" ]]; then
-      plantillas[${campos[8]}]=$(obtener_plantilla "${campos[8]}")
-      log "Plantilla Debian ${campos[8]}: ${plantillas[${campos[8]}]}"
+    if [[ -z "${plantillas[${campos[10]}]:-}" ]]; then
+      plantillas[${campos[10]}]=$(obtener_plantilla "${campos[10]}")
+      log "Plantilla Debian ${campos[10]}: ${plantillas[${campos[10]}]}"
     fi
-    plantilla=${plantillas[${campos[8]}]}
+    plantilla=${plantillas[${campos[10]}]}
     crear_ct "${campos[@]}" "$plantilla"
     ids+=("${campos[0]}")
   done
