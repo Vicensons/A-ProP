@@ -2,8 +2,11 @@
 # Monitorización de toda la infraestructura:
 # 1) node_exporter (:9100) en el grupo node_exporter (Proxmox, bastión, prometheus-srv, docker-01, pbs-01)
 #    y tabla nftables propia en los hosts sin el firewall del rol seguridad.
-# 2) postgres_exporter (:9187) en docker-01 con un usuario de solo lectura.
-# 3) prometheus-srv: Prometheus (jobs aprop-nodes y aprop-postgres) + Grafana.
+# 2) prometheus-srv: Prometheus (jobs aprop-nodes y aprop-postgres) + Grafana.
+# 3) postgres_exporter (:9187) en docker-01 con un usuario de solo lectura.
+# Prometheus va antes que postgres_exporter: si un play falla en todos sus
+# hosts, Ansible para la ejecución, y así un fallo de la base de datos no deja
+# Prometheus sin los targets nuevos.
 # Necesita variables/vault.yml (vault_db_monitor_password).
 - name: Node exporter en todos los nodos
   hosts: node_exporter
@@ -16,6 +19,14 @@
       tags: [firewall_exporters]
       when: firewall_exporters_activo | default(false) | bool
 
+- name: Prometheus y Grafana
+  hosts: monitorizacion
+  become: true
+  gather_facts: true
+  roles:
+    - role: monitorizacion
+      tags: [monitorizacion]
+
 - name: Exporter de PostgreSQL (postgres_exporter)
   hosts: postgres_exporter
   become: true
@@ -25,11 +36,3 @@
   roles:
     - role: postgres_exporter
       tags: [postgres_exporter]
-
-- name: Prometheus y Grafana
-  hosts: monitorizacion
-  become: true
-  gather_facts: true
-  roles:
-    - role: monitorizacion
-      tags: [monitorizacion]

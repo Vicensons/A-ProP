@@ -15,6 +15,8 @@ postgres_exporter_bd_admin: aprop
 # Usuario de solo lectura con el rol pg_monitor (sin permisos sobre los datos)
 postgres_exporter_usuario: aprop_monitor
 postgres_exporter_password: "{{ vault_db_monitor_password }}"
+# Fichero con la contraseña (0640 root:prometheus) que lee el exporter
+postgres_exporter_fichero_password: /etc/prometheus-postgres-exporter/password
 # La contraseña solo se fija al crear el usuario. Para cambiarla:
 #   -e postgres_exporter_actualizar_password=true
 postgres_exporter_actualizar_password: false
