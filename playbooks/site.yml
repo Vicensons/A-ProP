@@ -15,7 +15,7 @@
 - name: Stack de servicios en Docker (docker-01)
   ansible.builtin.import_playbook: servicios.yml
 
-- name: Monitorización (prometheus-srv)
+- name: Monitorización (exporters en todos los nodos + prometheus-srv)
   ansible.builtin.import_playbook: monitorizacion.yml
 
 - name: Copias de seguridad (pbs-01 y Proxmox VE)

@@ -1,0 +1,4 @@
+---
+# pve-edge-01 no lleva el rol seguridad (tiene su propio firewall de Proxmox).
+# node_exporter (:9100) solo se deja abierto a Prometheus con una tabla nftables propia.
+firewall_exporters_activo: true

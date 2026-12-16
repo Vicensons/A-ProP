@@ -1,0 +1,20 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# Tabla propia: NO hace "flush ruleset", así que convive con las reglas de
+# Docker, del firewall de Proxmox o de cualquier otra tabla.
+# Solo filtra los puertos de los exporters; el resto del tráfico no se toca.
+
+# Crear y borrar la tabla permite recargar el fichero sin duplicar reglas
+table inet {{ firewall_exporters_tabla }}
+delete table inet {{ firewall_exporters_tabla }}
+
+table inet {{ firewall_exporters_tabla }} {
+    chain input {
+        type filter hook input priority filter - 10; policy accept;
+
+        ct state established,related accept
+        iif "lo" accept
+        ip saddr { {{ firewall_exporters_origenes | join(', ') }} } tcp dport { {{ firewall_exporters_puertos | join(', ') }} } accept comment "Exporters desde Prometheus"
+        tcp dport { {{ firewall_exporters_puertos | join(', ') }} } counter drop comment "Exporters desde otros origenes"
+    }
+}

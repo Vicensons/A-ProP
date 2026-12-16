@@ -2,3 +2,8 @@
 # Docker escribe sus propias reglas (iptables-nft) para publicar puertos y
 # el "flush ruleset" del rol seguridad las borraría: aquí no se gestiona nftables.
 seguridad_firewall_activo: false
+
+# En su lugar, el rol firewall_exporters crea una tabla nftables propia que solo
+# filtra los puertos de los exporters (no toca las reglas de Docker).
+firewall_exporters_activo: true
+firewall_exporters_puertos: [9100, 9187]

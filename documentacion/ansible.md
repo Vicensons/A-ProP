@@ -126,7 +126,7 @@ Reproduce con Ansible lo que se montó a mano en el laboratorio.
 | Playbook | Hosts | Roles | Qué deja funcionando |
 |----------|-------|-------|----------------------|
 | `servicios.yml` | `docker` (CT 101, `.30`) | `docker`, `node_exporter`, `timescaledb`, `proxy_adminer`, `mqtt`, `ingesta` | Docker CE + compose (repo oficial); `/opt/aprop/db` con `timescale/timescaledb:latest-pg16` en `:5432` y la hypertable `lecturas`; `/opt/aprop/proxy` con Nginx en `:80` delante de Adminer; `/opt/aprop/mqtt` con Mosquitto en `:1883` (usuarios y ACL); `/opt/aprop/ingesta` con el servicio MQTT → `lecturas` ([ingesta_mqtt.md](ingesta_mqtt.md)); node_exporter en `:9100` |
-| `monitorizacion.yml` | `monitorizacion` (CT 112, `.12`) | `node_exporter`, `monitorizacion` | Prometheus con el job `aprop-nodes` y la alerta `NodoCaido`; Grafana (apt.grafana.com) en `:3000` con data source y dashboard 1860 por *provisioning* |
+| `monitorizacion.yml` | `node_exporter`, `postgres_exporter` y `monitorizacion` (CT 112, `.12`) | `node_exporter`, `firewall_exporters`, `postgres_exporter`, `monitorizacion` | Exporters en todos los nodos (apartado 9); Prometheus con los jobs `aprop-nodes` y `aprop-postgres` y las alertas `NodoCaido` y `PostgreSQLCaido`; Grafana (apt.grafana.com) en `:3000` con data source y dashboards 1860 y 9628 por *provisioning* |
 | `backups.yml` | `backups` (CT 140, `.40`) y `proxmox` | `pbs`, `pve_backup` | PBS desde `pbs-no-subscription`, datastore `aprop`, usuario `backup@pbs` con `DatastoreBackup`; en PVE el storage `pbs-aprop` y la tarea `aprop-diario` (L-V 18:30, todo menos el 140, snapshot, 7 diarias + 4 semanales) |
 
 Notas:
@@ -160,3 +160,144 @@ ssh root@192.168.56.40 'proxmox-backup-manager datastore list; proxmox-backup-ma
 ssh root@192.168.56.10 'pvesm status | grep pbs-aprop; pvesh get /cluster/backup --output-format yaml'
 ssh root@192.168.56.10 'vzdump 101 --storage pbs-aprop --mode snapshot'                 # copia manual de prueba
 ```
+
+## 9. Monitorización de toda la infraestructura
+
+`playbooks/monitorizacion.yml` instala los exporters en todos los nodos de gestión y configura Prometheus para recogerlos. Cada serie lleva la etiqueta `host` con el nombre del inventario.
+
+| Host | IP | Exporter | Puerto | Quién filtra el puerto |
+|------|----|----------|--------|------------------------|
+| `pve-edge-01` (nodo Proxmox) | `.10` | node_exporter | 9100 | tabla `inet aprop_exporters` (rol `firewall_exporters`) |
+| `bastion-ansible` (CT 111) | `.11` | node_exporter | 9100 | nftables del rol `seguridad` (regla común de `group_vars/all.yml`) |
+| `prometheus-srv` (CT 112) | `.12` | node_exporter | 9100 | nftables del rol `seguridad` |
+| `docker-01` (CT 101) | `.30` | node_exporter + postgres_exporter | 9100, 9187 | tabla `inet aprop_exporters` |
+| `pbs-01` (CT 140) | `.40` | node_exporter | 9100 | tabla `inet aprop_exporters` |
+
+Qué hace cada pieza:
+
+- **Grupos del inventario.** `node_exporter` (proxmox, automatizacion, monitorizacion, docker, backups) y `postgres_exporter` (docker). Prometheus genera sus targets a partir de ellos: para añadir un nodo basta con meterlo en uno de esos grupos.
+- **Rol `firewall_exporters`.** En los hosts sin el firewall del rol `seguridad` (Proxmox, PBS y Docker) crea una tabla nftables **propia** (`/etc/aprop/exporters.nft`, servicio `aprop-exporters-nft`) que solo acepta 9100/9187 desde `192.168.56.12` y descarta el resto. No hace `flush ruleset`, así que no toca las reglas de Docker ni del firewall de Proxmox. Se activa con `firewall_exporters_activo: true` en `group_vars/proxmox.yml`, `backups.yml` y `docker.yml`.
+- **Rol `postgres_exporter`.** Crea en la TimescaleDB el usuario `aprop_monitor` con el rol `pg_monitor` (solo estadísticas, sin acceso a las tablas de datos, transacciones de solo lectura) e instala `prometheus-postgres-exporter` de Debian **en el host**, no en Docker, para que su puerto pase por la cadena `input` de nftables. La contraseña es `vault_db_monitor_password` y va en `/etc/default/prometheus-postgres-exporter` (`0640 root:prometheus`).
+- **Prometheus.** Jobs `prometheus`, `aprop-nodes` (todos los node_exporter, también el propio `192.168.56.12:9100`) y `aprop-postgres`. El job `node` antiguo (`localhost:9100`) desaparece porque ahora `prometheus-srv` está en `aprop-nodes`. Nueva alerta `PostgreSQLCaido` (`pg_up == 0`).
+- **Grafana.** Dashboard **9628 (PostgreSQL Database)** en la carpeta `A-ProP`, junto al 1860. Sus variables están pensadas para Kubernetes (`kubernetes_namespace`, `release`): por eso el job `aprop-postgres` añade esas dos etiquetas (`aprop` y el nombre del host) y el dashboard funciona sin tocar el JSON.
+- **Métricas de PBS.** PBS 4 no publica métricas en formato Prometheus (`:8007` no tiene `/metrics`); solo envía a un *metric server* InfluxDB. Se queda con node_exporter, que ya da CPU, RAM, disco del datastore y red.
+
+### Paso a paso desde el nodo Proxmox
+
+Todo como `root` en `pve-edge-01`, desde `/root/A-ProP`.
+
+**1) Código y secreto nuevo**
+
+```bash
+cd /root/A-ProP
+git pull                                   # después de fusionar el PR
+
+# Añade la contraseña del usuario de monitorización (mín. 12 caracteres)
+openssl rand -base64 18                    # genera una
+ansible-vault edit variables/vault.yml
+#   vault_db_monitor_password: "<la contraseña generada>"
+```
+
+**2) Acceso SSH a todos los nodos**
+
+```bash
+ansible node_exporter -m ping --one-line
+```
+
+Tienen que salir los cinco con `SUCCESS`. Si alguno falla:
+
+- **`pve-edge-01`** (Ansible entra por SSH en el propio nodo como `root`). Autoriza tu clave en el nodo:
+
+  ```bash
+  grep -qF "$(cat /root/.ssh/id_ed25519.pub)" /etc/pve/priv/authorized_keys \
+    || cat /root/.ssh/id_ed25519.pub >> /etc/pve/priv/authorized_keys
+  ssh root@192.168.56.10 true && echo OK
+  ```
+
+- **`pbs-01` (CT 140)**. Se gestiona como `root` (inventario): el rol `seguridad` no se aplica a PBS, así que `root` sigue pudiendo entrar con clave. Añade la clave sin borrar las que ya haya:
+
+  ```bash
+  pct exec 140 -- install -d -m 700 /root/.ssh
+  pct push 140 /root/.ssh/id_ed25519.pub /root/pve.pub
+  pct exec 140 -- sh -c 'touch /root/.ssh/authorized_keys; grep -qxFf /root/pve.pub /root/.ssh/authorized_keys || cat /root/pve.pub >> /root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys; rm /root/pve.pub'
+  ssh root@192.168.56.40 true && echo OK
+  ```
+
+- **`docker-01`, `prometheus-srv` o `bastion-ansible`** (CT 101, 112, 111) con `Permission denied` como `debian`: copia la clave con `pct push` como en el README, apartado 6 (`for ct in 101 111 112; do …`).
+
+- **`bastion-ansible` (CT 111) sin bastionar** (no existe el usuario `debian`): aplícale primero el rol `seguridad` como `root`, que además le abre el 9100 a Prometheus:
+
+  ```bash
+  # Clave de root en el CT 111 (mismos pasos que en pbs-01, sin borrar las que haya)
+  pct exec 111 -- install -d -m 700 /root/.ssh
+  pct push 111 /root/.ssh/id_ed25519.pub /root/pve.pub
+  pct exec 111 -- sh -c 'touch /root/.ssh/authorized_keys; grep -qxFf /root/pve.pub /root/.ssh/authorized_keys || cat /root/pve.pub >> /root/.ssh/authorized_keys; chmod 600 /root/.ssh/authorized_keys; rm /root/pve.pub'
+  ansible bastion-ansible -m ping -e ansible_user=root
+  ansible-playbook playbooks/site.yml --tags seguridad --limit automatizacion -e ansible_user=root
+  ```
+
+  Si el bastión está apagado o no lo quieres monitorizar aún, añade `--limit '!bastion-ansible'` a los comandos del paso 4 y quítalo del grupo `[node_exporter:children]` (si no, Prometheus lo verá caído y saltará `NodoCaido`).
+
+**3) Requisito: la base de datos debe estar levantada**
+
+```bash
+pct exec 101 -- docker compose -f /opt/aprop/db/compose.yaml ps   # db (healthy)
+# si no: ansible-playbook playbooks/servicios.yml --ask-vault-pass
+```
+
+**4) Simulación y ejecución**
+
+```bash
+# Simulación (la primera vez, los servicios que aún no existen dan error ignorado)
+ansible-playbook playbooks/monitorizacion.yml --ask-vault-pass --check --diff
+
+# Ejecución real
+ansible-playbook playbooks/monitorizacion.yml --ask-vault-pass
+
+# Idempotencia: la segunda pasada debe dar changed=0 en todos
+ansible-playbook playbooks/monitorizacion.yml --ask-vault-pass
+```
+
+Por partes, con etiquetas: `--tags node_exporter,firewall_exporters`, `--tags postgres_exporter` o `--tags monitorizacion`.
+
+### Verificación
+
+```bash
+# Targets: los 7 deben salir "up" (prometheus + 5 nodos + postgres)
+curl -s http://192.168.56.12:9090/api/v1/targets | python3 -c '
+import json, sys
+for t in json.load(sys.stdin)["data"]["activeTargets"]:
+    print(t["labels"]["job"].ljust(15), t["labels"].get("host", "-").ljust(16), t["scrapeUrl"].ljust(40), t["health"])'
+
+# PostgreSQL visto por el exporter: pg_up 1
+ssh debian@192.168.56.12 'curl -s http://192.168.56.30:9187/metrics | grep "^pg_up"'
+
+# Firewall: desde Proxmox (.10) a pbs-01 debe dar timeout; desde prometheus-srv, métricas
+curl -m 3 -s http://192.168.56.40:9100/metrics >/dev/null || echo "bloqueado (correcto)"
+ssh debian@192.168.56.12 'curl -s http://192.168.56.40:9100/metrics | grep -m1 node_uname_info'
+ssh root@192.168.56.40 'nft list table inet aprop_exporters'         # reglas y contador del drop
+pct exec 101 -- nft list table inet aprop_exporters
+
+# Usuario de monitorización: sin superusuario y miembro de pg_monitor
+pct exec 101 -- docker compose -f /opt/aprop/db/compose.yaml exec -T db \
+  psql -U aprop -d aprop -c '\du aprop_monitor'
+
+# Alertas cargadas
+curl -s http://192.168.56.12:9090/api/v1/rules | grep -o '"name":"[A-Za-z]*Caido"'
+
+# Grafana: carpeta A-ProP con "Node Exporter Full" y "PostgreSQL Database"
+curl -s -u admin:<contraseña> 'http://192.168.56.12:3000/api/search?query=PostgreSQL' | grep -o '"title":"[^"]*"'
+```
+
+En Grafana (`http://192.168.56.12:3000` → *Dashboards* → *A-ProP* → *PostgreSQL Database*) elige `namespace = aprop`, `release = docker-01`. En *Node Exporter Full* elige `job = aprop-nodes` y el host en `instance`.
+
+### Problemas habituales
+
+| Síntoma | Causa y solución |
+|---------|------------------|
+| `Define vault_db_monitor_password` | Falta la variable en `variables/vault.yml` (paso 1) |
+| `pg_up 0` o alerta `PostgreSQLCaido` | El contenedor `db` está parado o la contraseña no coincide. Para volver a fijarla desde el Vault: `ansible-playbook playbooks/monitorizacion.yml --ask-vault-pass --tags postgres_exporter -e postgres_exporter_actualizar_password=true` |
+| Target `down` con `context deadline exceeded` | El puerto está filtrado: revisa `nft list ruleset` en ese host. En los CT con el rol `seguridad` el 9100 se abre en `group_vars/all.yml` (`seguridad_nft_reglas_comunes`) |
+| Dashboard 9628 vacío | Elige `namespace = aprop` y `release = docker-01` arriba; el panel de versión (`pg_static`) puede quedar vacío según la versión del exporter |
+| `401 Unauthorized` de `enterprise.proxmox.com` al instalar en `pve-edge-01` o `pbs-01` | El repositorio *enterprise* está activo sin suscripción: desactívalo (`Enabled: no` en `/etc/apt/sources.list.d/pve-enterprise.sources`) y usa `pve-no-subscription` |
+| `Unable to start service aprop-exporters-nft` en `--check` | Normal la primera vez: la unidad aún no existe. En la ejecución real se crea |

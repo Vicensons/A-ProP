@@ -1,0 +1,20 @@
+---
+# postgres_exporter del paquete de Debian, en el host (no en Docker) para que
+# su puerto lo filtre la tabla nftables del rol firewall_exporters.
+postgres_exporter_puerto: 9187
+
+# Base de datos a vigilar: la TimescaleDB del rol timescaledb (Compose en docker-01)
+postgres_exporter_compose_dir: /opt/aprop/db
+postgres_exporter_servicio_compose: db
+postgres_exporter_bd_host: 127.0.0.1
+postgres_exporter_bd_puerto: 5432
+postgres_exporter_bd: aprop
+# Superusuario con el que se crea el usuario de monitorización (POSTGRES_USER del contenedor)
+postgres_exporter_bd_admin: aprop
+
+# Usuario de solo lectura con el rol pg_monitor (sin permisos sobre los datos)
+postgres_exporter_usuario: aprop_monitor
+postgres_exporter_password: "{{ vault_db_monitor_password }}"
+# La contraseña solo se fija al crear el usuario. Para cambiarla:
+#   -e postgres_exporter_actualizar_password=true
+postgres_exporter_actualizar_password: false

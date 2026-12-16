@@ -3,6 +3,8 @@
 #   cp variables/vault.yml.example variables/vault.yml
 #   ansible-vault encrypt variables/vault.yml
 vault_db_password: "<CONTRASEÑA_POSTGRESQL>"
+# Usuario aprop_monitor (solo lectura, pg_monitor) con el que lee postgres_exporter
+vault_db_monitor_password: "<CONTRASEÑA_MONITORIZACION_POSTGRESQL>"
 # Usuario de PostgreSQL de la ingesta MQTT (solo INSERT en lecturas), mín. 12 caracteres
 vault_db_ingesta_password: "<CONTRASEÑA_POSTGRESQL_INGESTA>"
 # Usuarios del broker MQTT (rol mqtt), mín. 8 caracteres y sin ':'

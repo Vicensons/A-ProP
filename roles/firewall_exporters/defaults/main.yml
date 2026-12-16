@@ -1,0 +1,10 @@
+---
+# Solo se aplica en hosts sin el firewall del rol seguridad (Proxmox, PBS, Docker).
+# Se activa por grupo en inventario/group_vars/ (proxmox.yml, backups.yml, docker.yml).
+firewall_exporters_activo: false
+# Puertos de los exporters que se cierran a todo menos a Prometheus
+firewall_exporters_puertos: [9100]
+# IPs que pueden leer las métricas (prometheus-srv)
+firewall_exporters_origenes: [192.168.56.12]
+firewall_exporters_tabla: aprop_exporters
+firewall_exporters_fichero: /etc/aprop/exporters.nft
