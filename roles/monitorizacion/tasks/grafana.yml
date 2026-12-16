@@ -67,7 +67,8 @@
     group: grafana
     mode: "0755"
 
-# Solo se descarga si el fichero no existe (para actualizar, bórralo o sube la revisión)
+# Solo se descarga si el fichero no existe (para actualizar, bórralo o sube la revisión).
+# En --check se salta: get_url hace HEAD y grafana.com responde 405.
 - name: Descargar dashboards de grafana.com
   ansible.builtin.get_url:
     url: "https://grafana.com/api/dashboards/{{ item.id }}/revisions/{{ item.revision }}/download"
@@ -78,6 +79,7 @@
   loop: "{{ monitorizacion_grafana_dashboards }}"
   loop_control:
     label: "{{ item.id }} -> {{ item.fichero }}"
+  when: not ansible_check_mode
 
 # Los JSON de grafana.com piden el data source al importar (${DS_PROMETHEUS});
 # por provisioning no hay asistente, así que se sustituye por el UID fijo.
@@ -89,6 +91,7 @@
   loop: "{{ monitorizacion_grafana_dashboards }}"
   loop_control:
     label: "{{ item.fichero }}"
+  when: not ansible_check_mode
 
 - name: Servicio grafana-server activo y habilitado
   ansible.builtin.service:
