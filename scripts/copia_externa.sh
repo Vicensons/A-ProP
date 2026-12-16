@@ -76,7 +76,8 @@ for id in "${GUESTS[@]}"; do
     (cd "$DESTINO" && sha256sum "$(basename "$fich")" > "$(basename "$fich").sha256")
     log "$id: OK $(du -h "$fich" | cut -f1) en $((SECONDS - inicio)) s"
     # Rotación: conserva las N copias más recientes de este guest
-    ls -1t "$DESTINO"/vzdump-"$tipo"-"$id"-*."$ext" | tail -n +$((CONSERVAR + 1)) |
+    find "$DESTINO" -maxdepth 1 -name "vzdump-$tipo-$id-*.$ext" -printf '%T@ %p\n' |
+      sort -rn | cut -d' ' -f2- | tail -n +$((CONSERVAR + 1)) |
       while read -r viejo; do rm -f "$viejo" "$viejo.sha256"; log "$id: borrada $(basename "$viejo")"; done
   else
     rm -f "$fich.parcial"
