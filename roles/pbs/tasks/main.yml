@@ -20,6 +20,8 @@
     quiet: true
 
 # --- Repositorio ---------------------------------------------------------
+# Las tareas de solo lectura llevan check_mode: false para que --check funcione:
+# fetch solo escribe en el controlador (.cache/) y los list/cert info no cambian nada.
 - name: Traer el keyring de Proxmox desde el nodo PVE
   ansible.builtin.fetch:
     src: "{{ pbs_keyring }}"
@@ -27,6 +29,7 @@
     flat: true
   delegate_to: "{{ pbs_host_proxmox }}"
   run_once: true
+  check_mode: false
 
 - name: Instalar el keyring de Proxmox
   ansible.builtin.copy:
@@ -76,6 +79,7 @@
   ansible.builtin.command: proxmox-backup-manager datastore list --output-format json
   register: pbs_datastores
   changed_when: false
+  check_mode: false
 
 - name: Crear el datastore {{ pbs_datastore }}
   ansible.builtin.command:
@@ -88,6 +92,7 @@
   ansible.builtin.command: proxmox-backup-manager user list --output-format json
   register: pbs_usuarios
   changed_when: false
+  check_mode: false
 
 - name: Crear el usuario {{ pbs_usuario }}
   ansible.builtin.command:
@@ -100,6 +105,7 @@
   ansible.builtin.command: proxmox-backup-manager acl list --output-format json
   register: pbs_acl
   changed_when: false
+  check_mode: false
 
 - name: Dar permiso sobre el datastore a {{ pbs_usuario }}
   ansible.builtin.command:
@@ -124,6 +130,7 @@
   ansible.builtin.command: proxmox-backup-manager cert info
   register: pbs_cert
   changed_when: false
+  check_mode: false
 
 - name: Guardar la huella como fact
   ansible.builtin.set_fact:
