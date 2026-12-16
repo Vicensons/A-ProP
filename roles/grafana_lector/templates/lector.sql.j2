@@ -1,0 +1,21 @@
+-- {{ ansible_managed }}
+-- Usuario de Grafana: solo SELECT en las tablas de telemetría. Idempotente.
+\set ON_ERROR_STOP on
+SET client_min_messages = warning;
+
+SELECT 'CREATE ROLE {{ grafana_lector_usuario }} LOGIN'
+ WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ grafana_lector_usuario }}')
+\gexec
+ALTER ROLE {{ grafana_lector_usuario }}
+  WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION CONNECTION LIMIT 20
+  PASSWORD '{{ grafana_lector_password | replace("'", "''") }}';
+-- Aunque alguien le diera más permisos, sus transacciones son de solo lectura
+ALTER ROLE {{ grafana_lector_usuario }} SET default_transaction_read_only = on;
+-- Una consulta pesada desde un panel no bloquea la base de datos
+ALTER ROLE {{ grafana_lector_usuario }} SET statement_timeout = '30s';
+GRANT CONNECT ON DATABASE {{ grafana_lector_db_nombre }} TO {{ grafana_lector_usuario }};
+GRANT USAGE ON SCHEMA public TO {{ grafana_lector_usuario }};
+{% for tabla in grafana_lector_tablas %}
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON {{ tabla }} FROM {{ grafana_lector_usuario }};
+GRANT SELECT ON {{ tabla }} TO {{ grafana_lector_usuario }};
+{% endfor %}

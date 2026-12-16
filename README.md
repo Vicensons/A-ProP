@@ -46,10 +46,12 @@ aprop-infraestructura/
 │   ├── proxy_adminer/      # Nginx como proxy inverso de Adminer en Compose
 │   ├── mqtt/               # Broker Mosquitto 2 en Compose: usuarios del Vault, ACL y healthcheck
 │   ├── ingesta/            # Ingesta MQTT -> TimescaleDB (servicio Python en Compose)
+│   ├── simulador/          # Simulador de sensores IoT (temperatura, humedad, consumo) por MQTT
+│   ├── grafana_lector/     # Usuario de PostgreSQL de solo lectura para Grafana
 │   ├── node_exporter/      # prometheus-node-exporter
 │   ├── postgres_exporter/  # postgres_exporter con usuario de solo lectura (pg_monitor)
-│   ├── firewall_exporters/ # Tabla nftables que abre los exporters solo a Prometheus
-│   ├── monitorizacion/     # Prometheus + Grafana (data source y dashboards por provisioning)
+│   ├── firewall_exporters/ # Tabla nftables: exporters y 5432 de Docker solo desde prometheus-srv
+│   ├── monitorizacion/     # Prometheus + Grafana (data sources Prometheus y TimescaleDB, dashboards)
 │   ├── pbs/                # Proxmox Backup Server: datastore, usuario y ACL
 │   ├── pve_backup/         # Storage PBS y tarea vzdump en Proxmox VE
 │   ├── servicios_web/      # Configuración de Nginx, TLS y paneles Grafana
@@ -66,6 +68,7 @@ aprop-infraestructura/
 │   ├── ansible.md          # Uso de Ansible y del script de LXC paso a paso
 │   ├── evidencias.md       # Qué se ha hecho en cada issue y cómo demostrarlo
 │   ├── ingesta_mqtt.md     # Formato MQTT, despliegue y pruebas de la ingesta IoT
+│   ├── grafana_iot.md      # Simulador, data source TimescaleDB y dashboard A-ProP IoT
 │   └── flujo_git.md        # Flujo de trabajo en Git y GitHub
 └── README.md               # Documentación principal del repositorio
 ```
@@ -115,8 +118,8 @@ ansible-vault encrypt variables/vault.yml
 ansible-playbook playbooks/site.yml --tags seguridad --limit docker,monitorizacion -e ansible_user=root --ask-vault-pass
 
 # 3) Servicios (ya como debian)
-ansible-playbook playbooks/servicios.yml --ask-vault-pass        # docker-01: Docker, TimescaleDB, Nginx+Adminer, MQTT e ingesta
-ansible-playbook playbooks/monitorizacion.yml --ask-vault-pass  # exporters en todos los nodos + Prometheus + Grafana
+ansible-playbook playbooks/servicios.yml --ask-vault-pass        # docker-01: Docker, TimescaleDB, Nginx+Adminer, MQTT, ingesta y simulador
+ansible-playbook playbooks/monitorizacion.yml --ask-vault-pass  # exporters en todos los nodos + Prometheus + Grafana (con datos IoT)
 ansible-playbook playbooks/backups.yml --ask-vault-pass          # pbs-01 + storage y job en Proxmox VE
 ```
 
@@ -184,9 +187,27 @@ pct exec 101 -- docker compose -f /opt/aprop/db/compose.yaml exec -T db \
 
 ---
 
-## 8. Documentación
+## 8. Datos IoT en Grafana
+
+Un simulador de sensores (docker-01) publica temperatura, humedad y consumo de los sensores `101`, `102` y `103` cada 5 s; Grafana (`http://192.168.56.12:3000/d/aprop-iot`) los lee de TimescaleDB con el usuario de solo lectura `grafana_lector`. El 5432 de docker-01 solo se abre a `192.168.56.12`. Paso a paso, verificación y problemas habituales en [documentacion/grafana_iot.md](documentacion/grafana_iot.md).
+
+```bash
+cd /root/A-ProP && git checkout main && git pull
+openssl rand -base64 18                     # copia la contraseña
+ansible-vault edit variables/vault.yml      # vi: G, o, pega la línea, Esc, :wq
+#   vault_db_grafana_password: "..."        # mín. 12
+ansible-playbook playbooks/servicios.yml --limit docker-01 --tags simulador --ask-vault-pass
+ansible-playbook playbooks/monitorizacion.yml --tags firewall_exporters,grafana_lector,monitorizacion --ask-vault-pass
+```
+
+Parar el simulador: `-e simulador_activo=false` en el primer playbook (o `simulador_activo: false` en `inventario/group_vars/docker.yml`).
+
+---
+
+## 9. Documentación
 * [Arquitectura de sistemas y red](documentacion/arquitectura.md)
 * [Automatización con Ansible y Bash](documentacion/ansible.md)
 * [Flujo de trabajo en Git y GitHub](documentacion/flujo_git.md)
 * [Ingesta IoT por MQTT](documentacion/ingesta_mqtt.md)
+* [Datos IoT en Grafana](documentacion/grafana_iot.md)
 * [Evidencias por issue](documentacion/evidencias.md)

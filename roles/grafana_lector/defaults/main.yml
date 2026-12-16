@@ -1,0 +1,12 @@
+---
+# Usuario de PostgreSQL de solo lectura con el que Grafana (prometheus-srv) lee
+# la hypertable lecturas de la TimescaleDB de docker-01.
+grafana_lector_db_dir: /opt/aprop/db
+grafana_lector_db_servicio: db
+grafana_lector_db_nombre: aprop
+# Propietario de lecturas (POSTGRES_USER del contenedor): crea el usuario de lectura
+grafana_lector_db_admin: aprop
+grafana_lector_usuario: grafana_lector
+grafana_lector_password: "{{ vault_db_grafana_password }}"
+# Tablas que puede leer (solo SELECT)
+grafana_lector_tablas: [lecturas]

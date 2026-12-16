@@ -1,0 +1,45 @@
+---
+- name: Comprobar la contraseña del usuario de lectura de Grafana
+  ansible.builtin.assert:
+    that:
+      - grafana_lector_password is defined
+      - grafana_lector_password | length >= 12
+      - "'<' not in grafana_lector_password"
+    fail_msg: "Define vault_db_grafana_password (mín. 12 caracteres) en variables/vault.yml"
+    quiet: true
+  no_log: true
+
+# Se conecta como el propio usuario por la IP del contenedor (no por 127.0.0.1,
+# que en la imagen de PostgreSQL entra sin contraseña): así también se comprueba
+# que la contraseña es la del Vault. La primera línea de stdin es la contraseña.
+# Si no entra o le falta algún permiso, se aplica lector.sql.
+- name: Comprobar el usuario de lectura de Grafana
+  ansible.builtin.command:
+    cmd: >-
+      docker compose exec -T {{ grafana_lector_db_servicio }} sh -c
+      'read -r PGPASSWORD; export PGPASSWORD;
+      psql -h "$(hostname)" -U {{ grafana_lector_usuario }} -d {{ grafana_lector_db_nombre }} -tA -f -'
+    chdir: "{{ grafana_lector_db_dir }}"
+    stdin: |-
+      {{ grafana_lector_password }}
+      SELECT current_setting('default_transaction_read_only') = 'on'
+      {% for tabla in grafana_lector_tablas %}
+         AND has_table_privilege('{{ tabla }}', 'SELECT')
+         AND NOT has_table_privilege('{{ tabla }}', 'INSERT,UPDATE,DELETE')
+      {% endfor %};
+  register: grafana_lector_ok
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Crear el usuario de lectura de Grafana
+  ansible.builtin.command:
+    cmd: >-
+      docker compose exec -T {{ grafana_lector_db_servicio }}
+      psql -v ON_ERROR_STOP=1 -U {{ grafana_lector_db_admin }} -d {{ grafana_lector_db_nombre }} -f -
+    chdir: "{{ grafana_lector_db_dir }}"
+    stdin: "{{ lookup('ansible.builtin.template', 'lector.sql.j2') }}"
+  when: grafana_lector_ok.stdout | default('') | trim != 't'
+  changed_when: true
+  no_log: true

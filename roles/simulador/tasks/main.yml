@@ -1,0 +1,90 @@
+---
+- name: Comprobar la configuración del simulador
+  ansible.builtin.assert:
+    that:
+      - simulador_mqtt_password is defined
+      - simulador_mqtt_password | length >= 8
+      - "'<' not in simulador_mqtt_password"
+      - simulador_sensores | length > 0
+      - simulador_intervalo | int >= 1
+    fail_msg: >-
+      Define vault_mqtt_sensor_password (mín. 8) en variables/vault.yml,
+      al menos un sensor en simulador_sensores y simulador_intervalo >= 1
+    quiet: true
+  no_log: true
+  when: simulador_activo | bool
+
+# --- Desactivado: parar y borrar el contenedor si existe ---
+- name: Comprobar si el simulador está desplegado
+  ansible.builtin.stat:
+    path: "{{ simulador_dir }}/compose.yaml"
+  register: simulador_compose
+  check_mode: false
+  when: not simulador_activo | bool
+
+- name: Parar el simulador
+  community.docker.docker_compose_v2:
+    project_src: "{{ simulador_dir }}"
+    state: absent
+  when:
+    - not simulador_activo | bool
+    - simulador_compose.stat.exists
+
+# --- Activado ---
+- name: Desplegar el simulador
+  when: simulador_activo | bool
+  block:
+    - name: Directorios del proyecto
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+      loop:
+        - "{{ simulador_dir }}"
+        - "{{ simulador_dir }}/app"
+
+    - name: Código y Dockerfile del simulador
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "{{ simulador_dir }}/app/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [Dockerfile, requirements.txt, simulador.py]
+
+    - name: Versión de la imagen (huella del código)
+      ansible.builtin.set_fact:
+        simulador_version: >-
+          {{ (lookup('ansible.builtin.file', 'Dockerfile')
+              ~ lookup('ansible.builtin.file', 'requirements.txt')
+              ~ lookup('ansible.builtin.file', 'simulador.py')) | hash('sha256') | truncate(12, true, '') }}
+
+    - name: Fichero .env con las credenciales
+      ansible.builtin.template:
+        src: env.j2
+        dest: "{{ simulador_dir }}/.env"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Fichero compose.yaml
+      ansible.builtin.template:
+        src: compose.yaml.j2
+        dest: "{{ simulador_dir }}/compose.yaml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    # Si la imagen aprop/simulador:<versión> no existe, Compose la construye.
+    # wait: espera a que el healthcheck (ya ha publicado) dé healthy.
+    - name: Levantar el simulador
+      community.docker.docker_compose_v2:
+        project_src: "{{ simulador_dir }}"
+        state: present
+        build: policy
+        remove_orphans: true
+        wait: true
+        wait_timeout: 300

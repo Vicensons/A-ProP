@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+# Data source de la TimescaleDB de docker-01 con el usuario de solo lectura.
+# Contiene la contraseña: 0640 root:grafana.
+apiVersion: 1
+datasources:
+  - name: TimescaleDB
+    type: grafana-postgresql-datasource
+    uid: {{ monitorizacion_iot_ds_uid }}
+    access: proxy
+    url: {{ monitorizacion_iot_db_host }}:{{ monitorizacion_iot_db_puerto }}
+    user: {{ monitorizacion_iot_db_usuario }}
+    isDefault: false
+    editable: false
+    jsonData:
+      database: {{ monitorizacion_iot_db_nombre }}
+      sslmode: disable
+      postgresVersion: 1500
+      timescaledb: true
+      timeInterval: 5s
+      maxOpenConns: 10
+      maxIdleConns: 5
+      connMaxLifetime: 14400
+    secureJsonData:
+      # to_json: comillas y barras escapadas; $$: Grafana no interpreta $ como variable
+      password: {{ monitorizacion_iot_db_password | replace('$', '$$') | to_json }}

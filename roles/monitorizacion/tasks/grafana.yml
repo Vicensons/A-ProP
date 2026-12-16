@@ -50,6 +50,28 @@
     mode: "0640"
   notify: Reiniciar grafana
 
+- name: Comprobar la contraseña del data source TimescaleDB
+  ansible.builtin.assert:
+    that:
+      - monitorizacion_iot_db_password is defined
+      - monitorizacion_iot_db_password | length >= 12
+      - "'<' not in monitorizacion_iot_db_password"
+    fail_msg: "Define vault_db_grafana_password (mín. 12 caracteres) en variables/vault.yml"
+    quiet: true
+  no_log: true
+  when: monitorizacion_iot_activo | bool
+
+- name: Data source TimescaleDB (provisioning)
+  ansible.builtin.template:
+    src: datasource-timescaledb.yml.j2
+    dest: /etc/grafana/provisioning/datasources/aprop-timescaledb.yml
+    owner: root
+    group: grafana
+    mode: "0640"
+  when: monitorizacion_iot_activo | bool
+  no_log: true
+  notify: Reiniciar grafana
+
 - name: Proveedor de dashboards (provisioning)
   ansible.builtin.template:
     src: dashboards.yml.j2
@@ -92,6 +114,17 @@
   loop_control:
     label: "{{ item.fichero }}"
   when: not ansible_check_mode
+
+# Dashboard propio (no viene de grafana.com): series, últimos valores,
+# mensajes por minuto y tabla de últimas lecturas de la hypertable lecturas
+- name: Dashboard A-ProP IoT
+  ansible.builtin.template:
+    src: "{{ monitorizacion_iot_dashboard }}.j2"
+    dest: "{{ monitorizacion_grafana_dir_dashboards }}/{{ monitorizacion_iot_dashboard }}"
+    owner: root
+    group: grafana
+    mode: "0644"
+  when: monitorizacion_iot_activo | bool
 
 - name: Servicio grafana-server activo y habilitado
   ansible.builtin.service:

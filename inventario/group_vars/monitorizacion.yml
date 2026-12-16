@@ -7,3 +7,6 @@ seguridad_nft_reglas_grupo:
 # Cada target lleva la etiqueta host=<nombre del inventario>.
 monitorizacion_hosts_nodos: "{{ groups['node_exporter'] }}"
 monitorizacion_hosts_postgres: "{{ groups['postgres_exporter'] }}"
+
+# Data source TimescaleDB de Grafana: la base de datos de docker-01
+monitorizacion_iot_db_host: "{{ hostvars[groups['docker'] | first].ansible_host }}"
