@@ -15,7 +15,8 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 # Tabla de contenedores:
 #   CTID hostname bridge0 IP0/CIDR bridge1 IP1/CIDR gateway cores RAM(MB) disco(GB) debian features
-# El CTID codifica la zona: 1xx gestión, 2xx DMZ, 4xx datos.
+# El CTID codifica la zona: 1xx gestión, 4xx datos. No hay CT de DMZ: Nginx corre
+# en docker-01 y Grafana en prometheus-srv.
 # Red de los CT de gestión: net0 (eth0) en vmbr1 sin gateway, solo para gestionar
 # desde el PC y Ansible; net1 (eth1) en vmbr3 con la salida por OPNsense (192.168.30.1).
 # bridge1/IP1 = "-": una sola interfaz (net0) y el gateway va en net0.
@@ -26,8 +27,6 @@ CONTENEDORES=(
   "111 bastion-ansible vmbr1 192.168.56.11/24 vmbr3 192.168.30.11/24 192.168.30.1 1 1024 15  12 nesting=1"
   "112 prometheus-srv  vmbr1 192.168.56.12/24 vmbr3 192.168.30.12/24 192.168.30.1 1 2048 30  12 nesting=1"
   "140 pbs-01          vmbr1 192.168.56.40/24 vmbr3 192.168.30.40/24 192.168.30.1 2 2048 20  13 nesting=1"
-  "210 nginx-proxy     vmbr3 192.168.20.10/24 -     -                192.168.20.1 1 1024 10  12 nesting=1"
-  "211 grafana-app     vmbr3 192.168.20.11/24 -     -                192.168.20.1 1 2048 20  12 nesting=1"
   "410 timescale-db    vmbr4 192.168.40.10/24 -     -                192.168.40.1 4 8192 200 12 nesting=1"
   "420 broker-mqtt     vmbr4 192.168.40.20/24 -     -                192.168.40.1 2 2048 30  12 nesting=1"
 )
@@ -133,7 +132,7 @@ crear_ct() {
     sleep 5
     pct exec "$ctid" -- sh -c "sed -i -E 's#https?://deb\\.debian\\.org/#http://${APT_MIRROR}/#' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true"
     if ! pct exec "$ctid" -- sh -c 'command -v python3 >/dev/null || (apt-get update -qq && apt-get install -y -qq python3)'; then
-      aviso "CT $ctid: no se pudo instalar python3 (¿sin salida a Internet? DMZ y datos necesitan OPNsense)"
+      aviso "CT $ctid: no se pudo instalar python3 (¿sin salida a Internet? Revisa OPNsense: todos los CT salen por él)"
     fi
   fi
   ok "CT $ctid ($nombre) creado y arrancado"

@@ -5,7 +5,7 @@
 # --- Redes del laboratorio (ver documentacion/arquitectura.md) ---
 red_gestion: 192.168.56.0/24
 red_transito: 192.168.10.0/24
-red_dmz: 192.168.20.0/24
+red_servicios: 192.168.30.0/24
 red_datos: 192.168.40.0/24
 
 # --- Rol seguridad ---

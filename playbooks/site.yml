@@ -8,7 +8,7 @@
 
 - name: Bastionado base de los LXC y VMs Debian 12
   # Proxmox, PBS y OPNsense quedan fuera: tienen su propio firewall y gestión.
-  hosts: automatizacion:monitorizacion:docker:dmz:datos
+  hosts: automatizacion:monitorizacion:docker:datos
   become: true
   gather_facts: true
   roles:
