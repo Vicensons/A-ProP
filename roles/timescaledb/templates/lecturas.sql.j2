@@ -1,10 +1,11 @@
 -- {{ ansible_managed }}
--- Tabla de prueba de telemetría convertida en hypertable (partición por tiempo)
+-- Tabla de telemetría (la rellena la ingesta MQTT, rol ingesta) convertida en hypertable (partición por tiempo)
 CREATE EXTENSION IF NOT EXISTS timescaledb;
 
 CREATE TABLE IF NOT EXISTS lecturas (
     ts        TIMESTAMPTZ      NOT NULL,
-    sensor_id TEXT             NOT NULL,
+    sensor_id INTEGER          NOT NULL,
+    magnitud  TEXT             NOT NULL DEFAULT 'valor',
     valor     DOUBLE PRECISION NOT NULL
 );
 

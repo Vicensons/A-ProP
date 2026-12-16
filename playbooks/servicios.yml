@@ -1,6 +1,8 @@
 ---
-# docker-01: Docker CE, TimescaleDB (/opt/aprop/db), Nginx + Adminer (/opt/aprop/proxy)
-# y node_exporter. Necesita variables/vault.yml (vault_db_password).
+# docker-01: Docker CE, TimescaleDB (/opt/aprop/db), Nginx + Adminer (/opt/aprop/proxy),
+# broker MQTT (/opt/aprop/mqtt), ingesta MQTT -> TimescaleDB (/opt/aprop/ingesta)
+# y node_exporter. Necesita variables/vault.yml (vault_db_password, vault_mqtt_*,
+# vault_db_ingesta_password).
 - name: Stack de servicios en Docker
   hosts: docker
   become: true
@@ -16,3 +18,8 @@
       tags: [timescaledb]
     - role: proxy_adminer
       tags: [proxy]
+    - role: mqtt
+      tags: [mqtt]
+    # Después de timescaledb (tabla lecturas) y mqtt (usuario ingesta en el broker)
+    - role: ingesta
+      tags: [ingesta]

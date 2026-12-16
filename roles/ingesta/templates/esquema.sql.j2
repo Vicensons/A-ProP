@@ -1,0 +1,18 @@
+-- {{ ansible_managed }}
+-- Esquema que necesita la ingesta MQTT. Idempotente: se puede ejecutar siempre.
+\set ON_ERROR_STOP on
+SET client_min_messages = warning;
+
+-- Magnitud medida (topic aprop/<sensor_id>/<magnitud>). Las filas anteriores quedan como 'valor'.
+ALTER TABLE lecturas ADD COLUMN IF NOT EXISTS magnitud TEXT NOT NULL DEFAULT 'valor';
+CREATE INDEX IF NOT EXISTS lecturas_sensor_magnitud_ts_idx
+    ON lecturas (sensor_id, magnitud, ts DESC);
+
+-- Usuario de la ingesta: solo INSERT en lecturas (mínimo privilegio, ENS)
+SELECT 'CREATE ROLE {{ ingesta_db_usuario }} LOGIN'
+ WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{{ ingesta_db_usuario }}')
+\gexec
+ALTER ROLE {{ ingesta_db_usuario }} WITH LOGIN PASSWORD '{{ ingesta_db_password | replace("'", "''") }}';
+GRANT CONNECT ON DATABASE {{ ingesta_db_nombre }} TO {{ ingesta_db_usuario }};
+GRANT USAGE ON SCHEMA public TO {{ ingesta_db_usuario }};
+GRANT INSERT ON lecturas TO {{ ingesta_db_usuario }};

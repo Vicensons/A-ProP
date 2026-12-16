@@ -1,0 +1,109 @@
+---
+- name: Comprobar las contraseñas de la ingesta
+  ansible.builtin.assert:
+    that:
+      - ingesta_mqtt_password is defined
+      - ingesta_mqtt_password | length >= 8
+      - ingesta_db_password is defined
+      - ingesta_db_password | length >= 12
+      - "'<' not in ingesta_mqtt_password ~ ingesta_db_password"
+    fail_msg: >-
+      Define vault_mqtt_ingesta_password (mín. 8) y vault_db_ingesta_password (mín. 12)
+      en variables/vault.yml
+    quiet: true
+  no_log: true
+
+# --- PostgreSQL: columna magnitud y usuario ingesta (solo INSERT) ---
+# Se conecta como el usuario de la ingesta por TCP (pide contraseña) dentro del
+# contenedor db. La primera línea de stdin es la contraseña y el resto la consulta,
+# así no aparece en la línea de comandos. Si falla o falta algo, se aplica esquema.sql.
+- name: Comprobar el usuario de PostgreSQL de la ingesta
+  ansible.builtin.command:
+    cmd: >-
+      docker compose exec -T db sh -c
+      'read -r PGPASSWORD; export PGPASSWORD;
+      psql -h 127.0.0.1 -U {{ ingesta_db_usuario }} -d {{ ingesta_db_nombre }} -tA -f -'
+    chdir: "{{ ingesta_db_dir }}"
+    stdin: |-
+      {{ ingesta_db_password }}
+      SELECT has_table_privilege('lecturas', 'INSERT')
+         AND EXISTS (SELECT 1 FROM information_schema.columns
+                      WHERE table_name = 'lecturas' AND column_name = 'magnitud');
+  register: ingesta_db_ok
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Crear la columna magnitud y el usuario de la ingesta
+  ansible.builtin.command:
+    cmd: >-
+      docker compose exec -T db
+      psql -v ON_ERROR_STOP=1 -U {{ ingesta_db_admin }} -d {{ ingesta_db_nombre }} -f -
+    chdir: "{{ ingesta_db_dir }}"
+    stdin: "{{ lookup('ansible.builtin.template', 'esquema.sql.j2') }}"
+  when: ingesta_db_ok.stdout | default('') | trim != 't'
+  changed_when: true
+  no_log: true
+
+# --- Servicio ---
+- name: Directorios del proyecto
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - "{{ ingesta_dir }}"
+    - "{{ ingesta_dir }}/app"
+
+- name: Código y Dockerfile de la ingesta
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ ingesta_dir }}/app/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [Dockerfile, requirements.txt, ingesta.py]
+
+- name: Versión de la imagen (huella del código)
+  ansible.builtin.set_fact:
+    ingesta_version: >-
+      {{ (lookup('ansible.builtin.file', 'Dockerfile')
+          ~ lookup('ansible.builtin.file', 'requirements.txt')
+          ~ lookup('ansible.builtin.file', 'ingesta.py')) | hash('sha256') | truncate(12, true, '') }}
+
+- name: Fichero .env con las credenciales
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ ingesta_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Quitar otros ficheros Compose del directorio
+  ansible.builtin.file:
+    path: "{{ ingesta_dir }}/{{ item }}"
+    state: absent
+  loop: [compose.yml, docker-compose.yaml, docker-compose.yml]
+
+- name: Fichero compose.yaml
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ ingesta_dir }}/compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+# Si la imagen aprop/ingesta:<versión> no existe, Compose la construye.
+# wait: espera a que el healthcheck (broker + PostgreSQL) dé healthy.
+- name: Levantar la ingesta
+  community.docker.docker_compose_v2:
+    project_src: "{{ ingesta_dir }}"
+    state: present
+    build: policy
+    remove_orphans: true
+    wait: true
+    wait_timeout: 300

@@ -1,0 +1,25 @@
+---
+# Proyecto Compose "ingesta": suscriptor MQTT que escribe en la hypertable lecturas
+ingesta_dir: /opt/aprop/ingesta
+
+# Broker (rol mqtt). Se usa la IP del host porque broker e ingesta están en
+# proyectos Compose distintos; el puerto 1883 está publicado en el host.
+ingesta_mqtt_host: "{{ ansible_host }}"
+ingesta_mqtt_puerto: 1883
+ingesta_mqtt_usuario: ingesta
+ingesta_mqtt_password: "{{ vault_mqtt_ingesta_password }}"
+ingesta_mqtt_topic: aprop/+/+
+ingesta_mqtt_client_id: aprop-ingesta
+
+# Base de datos (rol timescaledb, proyecto Compose /opt/aprop/db, servicio db)
+ingesta_db_dir: /opt/aprop/db
+ingesta_db_host: "{{ ansible_host }}"
+ingesta_db_puerto: 5432
+ingesta_db_nombre: aprop
+# Usuario propietario de lecturas (crea el usuario de ingesta y la columna magnitud)
+ingesta_db_admin: aprop
+# Usuario de PostgreSQL de la ingesta: solo puede hacer INSERT en lecturas
+ingesta_db_usuario: ingesta
+ingesta_db_password: "{{ vault_db_ingesta_password }}"
+
+ingesta_log_level: INFO

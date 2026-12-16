@@ -1,0 +1,29 @@
+---
+# Proyecto Compose "mqtt" en el mismo directorio que la instalación a mano:
+# el rol la adopta (mismo proyecto, mismas carpetas config/ data/ log/).
+mqtt_dir: /opt/aprop/mqtt
+mqtt_imagen: eclipse-mosquitto:2
+mqtt_puerto: 1883
+# UID/GID del usuario mosquitto dentro de la imagen. El entrypoint hace
+# chown -R 1883:1883 /mosquitto al arrancar: se usan los mismos para ser idempotente.
+mqtt_uid: 1883
+
+# Usuarios MQTT. Las contraseñas vienen de variables/vault.yml (cifrado).
+# acl: líneas "topic" de mosquitto (read | write | readwrite) para ese usuario.
+mqtt_usuarios:
+  - nombre: sensor
+    password: "{{ vault_mqtt_sensor_password }}"
+    acl:
+      - topic write aprop/#
+  - nombre: ingesta
+    password: "{{ vault_mqtt_ingesta_password }}"
+    acl:
+      - topic read aprop/#
+      # Lo usa el healthcheck del contenedor
+      - topic read $SYS/broker/uptime
+
+# Usuario con el que el healthcheck se conecta al broker (debe poder leer $SYS/broker/uptime)
+mqtt_usuario_salud: ingesta
+
+# Rotación del log ./log/mosquitto.log en el host
+mqtt_logrotate: true

@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+# ACL por usuario: lo que no está permitido aquí se deniega.
+{% for u in mqtt_usuarios %}
+
+user {{ u.nombre }}
+{% for linea in u.acl %}
+{{ linea }}
+{% endfor %}
+{% endfor %}

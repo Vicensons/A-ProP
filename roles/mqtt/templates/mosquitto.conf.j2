@@ -1,0 +1,26 @@
+# {{ ansible_managed }}
+# Mosquitto 2 de A ProP. Las rutas son las de dentro del contenedor.
+
+# Mensajes QoS 1/2 y sesiones persistentes sobreviven a un reinicio
+persistence true
+persistence_location /mosquitto/data/
+autosave_interval 60
+
+log_dest file /mosquitto/log/mosquitto.log
+log_dest stdout
+log_type error
+log_type warning
+log_type notice
+log_type information
+log_timestamp true
+log_timestamp_format %Y-%m-%dT%H:%M:%S
+connection_messages true
+
+# Listener sin TLS (red de laboratorio). Sin usuario/contraseña no entra nadie.
+listener 1883
+allow_anonymous false
+password_file /mosquitto/config/passwd
+acl_file /mosquitto/config/acl
+
+# Árbol $SYS (lo usa el healthcheck)
+sys_interval 10
