@@ -1,12 +1,49 @@
 # {{ ansible_managed }}
-# Proxy inverso: http://<docker-01>/ -> adminer:8080 (red interna de Compose)
+# Proxy inverso: https://<docker-01>/ -> adminer:8080 (red interna de Compose)
+# HTTP solo redirige a HTTPS. Adminer solo desde: {{ proxy_adminer_redes_permitidas | join(', ') }}
+
+server_tokens off;
+
+# HTTP: redirección permanente a HTTPS
 server {
-    listen 80;
+    listen 80 default_server;
     server_name _;
+
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl default_server;
+    http2 on;
+    server_name _;
+
+    ssl_certificate     /etc/nginx/ssl/aprop.crt;
+    ssl_certificate_key /etc/nginx/ssl/aprop.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    # Cabeceras de seguridad (always: también en 403 y errores)
+{% if proxy_adminer_hsts_max_age | int > 0 %}
+    add_header Strict-Transport-Security "max-age={{ proxy_adminer_hsts_max_age }}" always;
+{% endif %}
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
 
     client_max_body_size 64m;
 
     location / {
+        # Adminer solo desde la red de gestión
+{% for red in proxy_adminer_redes_permitidas %}
+        allow {{ red }};
+{% endfor %}
+        deny all;
+
         proxy_pass http://adminer:8080;
         proxy_http_version 1.1;
         proxy_set_header Host $host;

@@ -3,7 +3,7 @@ galaxy_info:
   role_name: proxy_adminer
   namespace: aprop
   author: Vicente Ortiz Lluch
-  description: Nginx como proxy inverso de Adminer en Docker Compose
+  description: Nginx con HTTPS (autofirmado) como proxy inverso de Adminer en Docker Compose
   license: MIT
   min_ansible_version: "2.15"
   platforms:

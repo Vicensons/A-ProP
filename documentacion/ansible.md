@@ -124,7 +124,7 @@ Reproduce con Ansible lo que se montó a mano en el laboratorio.
 
 | Playbook | Hosts | Roles | Qué deja funcionando |
 |----------|-------|-------|----------------------|
-| `servicios.yml` | `docker` (CT 101, `.30`) | `docker`, `node_exporter`, `timescaledb`, `proxy_adminer`, `mqtt`, `ingesta` | Docker CE + compose (repo oficial); `/opt/aprop/db` con `timescale/timescaledb:latest-pg16` en `:5432` y la hypertable `lecturas`; `/opt/aprop/proxy` con Nginx en `:80` delante de Adminer; `/opt/aprop/mqtt` con Mosquitto en `:1883` (usuarios y ACL); `/opt/aprop/ingesta` con el servicio MQTT → `lecturas` ([ingesta_mqtt.md](ingesta_mqtt.md)); node_exporter en `:9100` |
+| `servicios.yml` | `docker` (CT 101, `.30`) | `docker`, `node_exporter`, `timescaledb`, `proxy_adminer`, `mqtt`, `ingesta` | Docker CE + compose (repo oficial); `/opt/aprop/db` con `timescale/timescaledb:latest-pg16` en `:5432` y la hypertable `lecturas`; `/opt/aprop/proxy` con Nginx en `:443` (HTTPS autofirmado, `:80` redirige) delante de Adminer, solo desde gestión ([README, apartado 9](../README.md#9-https-en-nginx-adminer)); `/opt/aprop/mqtt` con Mosquitto en `:1883` (usuarios y ACL); `/opt/aprop/ingesta` con el servicio MQTT → `lecturas` ([ingesta_mqtt.md](ingesta_mqtt.md)); node_exporter en `:9100` |
 | `monitorizacion.yml` | `node_exporter`, `postgres_exporter` y `monitorizacion` (CT 112, `.12`) | `node_exporter`, `firewall_exporters`, `postgres_exporter`, `monitorizacion` | Exporters en todos los nodos (apartado 9); Prometheus con los jobs `aprop-nodes` y `aprop-postgres` y las alertas `NodoCaido` y `PostgreSQLCaido`; Grafana (apt.grafana.com) en `:3000` con data source y dashboards 1860 y 9628 por *provisioning* |
 | `backups.yml` | `backups` (CT 140, `.40`) y `proxmox` | `pbs`, `pve_backup` | PBS desde `pbs-no-subscription`, datastore `aprop`, usuario `backup@pbs` con `DatastoreBackup`; en PVE el storage `pbs-aprop` y la tarea `aprop-diario` (L-V 18:30, todo menos el 140, snapshot, 7 diarias + 4 semanales) |
 
@@ -143,7 +143,7 @@ Notas:
 # docker-01
 ssh debian@192.168.56.30 'sudo docker compose -f /opt/aprop/db/compose.yaml ps'          # db (healthy)
 ssh debian@192.168.56.30 "sudo docker compose -f /opt/aprop/db/compose.yaml exec -T db psql -U aprop -d aprop -c \"SELECT hypertable_name FROM timescaledb_information.hypertables\""   # lecturas
-curl -sI http://192.168.56.30/ | head -1                                                # HTTP/1.1 200 OK (Adminer)
+curl -skI https://192.168.56.30/ | head -1                                              # HTTP/2 200 (Adminer, certificado autofirmado)
 curl -s http://192.168.56.30:9100/metrics | grep -m1 node_uname_info
 ssh debian@192.168.56.30 'sudo docker ps --format "{{.Names}} {{.Status}}"'           # mqtt-mosquitto-1 e ingesta-ingesta-1 (healthy)
 # Pruebas completas de MQTT e ingesta: ingesta_mqtt.md, apartado 5

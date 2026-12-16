@@ -44,7 +44,7 @@ aprop-infraestructura/
 │   ├── seguridad/          # Bastionado SSH, usuarios, políticas ENS/RGPD
 │   ├── docker/             # Docker CE + compose desde el repositorio oficial
 │   ├── timescaledb/        # PostgreSQL 16 + TimescaleDB en Compose (hypertable de prueba)
-│   ├── proxy_adminer/      # Nginx como proxy inverso de Adminer en Compose
+│   ├── proxy_adminer/      # Nginx (HTTPS autofirmado) como proxy inverso de Adminer en Compose
 │   ├── mqtt/               # Broker Mosquitto 2 en Compose: usuarios del Vault, ACL y healthcheck
 │   ├── ingesta/            # Ingesta MQTT -> TimescaleDB (servicio Python en Compose)
 │   ├── simulador/          # Simulador de sensores IoT (temperatura, humedad, consumo) por MQTT
@@ -209,7 +209,40 @@ Parar el simulador: `-e simulador_activo=false` en el primer playbook (o `simula
 
 ---
 
-## 9. Documentación
+## 9. HTTPS en Nginx (Adminer)
+
+El Nginx de `docker-01` (rol `proxy_adminer`) sirve Adminer solo por HTTPS:
+
+- **Certificado autofirmado** que genera Ansible con `openssl` la primera vez (ECDSA P-256, 825 días). Está en `/opt/aprop/proxy/ssl/` y cubre `docker-01`, `docker-01.aprop.local` y `192.168.56.30`.
+- **`http://` redirige a `https://`** (301). Solo admite TLS 1.2 y 1.3.
+- **Cabeceras de seguridad:** HSTS, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy` y `Permissions-Policy`. Además, `server_tokens off`.
+- **Adminer solo desde la red de gestión `192.168.56.0/24`.** Cualquier otro origen recibe `403`. La lista está en `proxy_adminer_redes_permitidas`.
+
+Desplegar desde la shell de Proxmox (`root`):
+
+```bash
+cd /root/A-ProP && git checkout main && git pull
+ansible-playbook playbooks/servicios.yml --limit docker-01 --tags proxy --ask-vault-pass
+```
+
+Verificar (todo desde Proxmox, que está en gestión):
+
+```bash
+curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' http://192.168.56.30/      # 301 https://192.168.56.30/
+curl -sk -o /dev/null -w '%{http_code}\n' https://192.168.56.30/                     # 200
+curl -skI https://192.168.56.30/ | grep -iE '^(strict-transport|x-frame|x-content|referrer|permissions)'
+pct exec 101 -- openssl x509 -in /opt/aprop/proxy/ssl/aprop.crt -noout -subject -ext subjectAltName -enddate
+echo | openssl s_client -connect 192.168.56.30:443 -tls1_1 -cipher 'DEFAULT@SECLEVEL=0' 2>&1 | grep -c 'alert protocol version'   # 1 (TLS 1.1 rechazado)
+# Desde fuera de gestión (eth1 de prometheus-srv, red 192.168.30.0/24): 403
+pct exec 112 -- sh -c 'command -v curl >/dev/null || apt-get install -y -qq curl'
+pct exec 112 -- curl -sk -o /dev/null -w '%{http_code}\n' --interface 192.168.30.12 https://192.168.30.30/   # 403
+```
+
+En el navegador: <https://192.168.56.30/>. La primera vez avisa de que el certificado es autofirmado: acepta la excepción. Para regenerar el certificado, borra `/opt/aprop/proxy/ssl/aprop.*` (`pct exec 101 -- rm /opt/aprop/proxy/ssl/aprop.crt /opt/aprop/proxy/ssl/aprop.key`) y relanza el comando de despliegue.
+
+---
+
+## 10. Documentación
 * [Arquitectura de sistemas y red](documentacion/arquitectura.md)
 * [Automatización con Ansible y Bash](documentacion/ansible.md)
 * [Flujo de trabajo en Git y GitHub](documentacion/flujo_git.md)
