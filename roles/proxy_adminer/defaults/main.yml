@@ -1,8 +1,27 @@
 ---
-# Proyecto Compose "proxy": Nginx publica :80 y reenvía a Adminer (sin puerto propio)
+# Proyecto Compose "proxy": Nginx publica :80 (redirige a HTTPS) y :443, y reenvía
+# a Adminer (sin puerto propio).
 proxy_adminer_dir: /opt/aprop/proxy
 proxy_adminer_imagen_nginx: nginx:stable-alpine
 proxy_adminer_imagen_adminer: adminer:latest
 proxy_adminer_puerto: 80
+proxy_adminer_puerto_https: 443
 # Servidor que Adminer propone por defecto en el login (el PostgreSQL publicado en el host)
 proxy_adminer_servidor_bd: "{{ ansible_host }}"
+
+# Redes que pueden abrir Adminer (el resto recibe 403). Solo la red de gestión.
+proxy_adminer_redes_permitidas:
+  - "{{ red_gestion | default('192.168.56.0/24') }}"
+
+# --- Certificado TLS autofirmado (lo genera el rol con openssl) ---
+# Para regenerarlo (p. ej. tras cambiar los nombres): borra los dos ficheros
+# de {{ proxy_adminer_dir }}/ssl y relanza el rol.
+proxy_adminer_tls_cn: "{{ inventory_hostname }}.aprop.local"
+# Nombres e IPs que cubre el certificado (subjectAltName)
+proxy_adminer_tls_san:
+  - "DNS:{{ inventory_hostname }}"
+  - "DNS:{{ inventory_hostname }}.aprop.local"
+  - "IP:{{ ansible_host }}"
+proxy_adminer_tls_dias: 825
+# HSTS: el navegador solo usa HTTPS durante este tiempo (s). 0 lo desactiva.
+proxy_adminer_hsts_max_age: 31536000

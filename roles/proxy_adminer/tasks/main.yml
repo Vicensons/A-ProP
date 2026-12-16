@@ -23,6 +23,56 @@
     group: root
     mode: "0644"
 
+# --- Certificado TLS autofirmado ---
+- name: Paquete openssl
+  ansible.builtin.apt:
+    name: openssl
+    state: present
+
+- name: Directorio de certificados
+  ansible.builtin.file:
+    path: "{{ proxy_adminer_dir }}/ssl"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+# creates: solo se genera la primera vez (idempotente)
+- name: Generar el certificado autofirmado
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -newkey
+      - ec
+      - -pkeyopt
+      - ec_paramgen_curve:prime256v1
+      - -nodes
+      - -sha256
+      - -days
+      - "{{ proxy_adminer_tls_dias }}"
+      - -subj
+      - "/O=A-ProP/CN={{ proxy_adminer_tls_cn }}"
+      - -addext
+      - "subjectAltName={{ proxy_adminer_tls_san | join(',') }}"
+      - -addext
+      - "extendedKeyUsage=serverAuth"
+      - -keyout
+      - "{{ proxy_adminer_dir }}/ssl/aprop.key"
+      - -out
+      - "{{ proxy_adminer_dir }}/ssl/aprop.crt"
+    creates: "{{ proxy_adminer_dir }}/ssl/aprop.crt"
+  notify: Reiniciar nginx del proxy
+
+- name: Permisos de la clave privada
+  ansible.builtin.file:
+    path: "{{ proxy_adminer_dir }}/ssl/aprop.key"
+    owner: root
+    group: root
+    mode: "0600"
+  when: not ansible_check_mode
+
 # nginx.conf va montado como volumen: Compose no ve sus cambios, lo reinicia el handler
 - name: Configuración de Nginx
   ansible.builtin.template:
@@ -41,3 +91,26 @@
     remove_orphans: true
     wait: true
     wait_timeout: 60
+
+# Los handlers (reinicio de nginx) se ejecutan ya, para comprobar la configuración nueva
+- name: Aplicar los cambios pendientes
+  ansible.builtin.meta: flush_handlers
+
+- name: Comprobar la configuración de Nginx
+  ansible.builtin.command:
+    cmd: docker compose exec -T nginx nginx -t
+    chdir: "{{ proxy_adminer_dir }}"
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode
+
+- name: Comprobar que HTTPS responde
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ proxy_adminer_puerto_https }}/"
+    validate_certs: false
+    status_code: [200, 403]
+  register: proxy_adminer_https
+  until: proxy_adminer_https.status in [200, 403]
+  retries: 6
+  delay: 5
+  when: not ansible_check_mode
