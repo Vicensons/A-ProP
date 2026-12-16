@@ -115,6 +115,25 @@ ansible-playbook playbooks/monitorizacion.yml                    # prometheus-sr
 ansible-playbook playbooks/backups.yml --ask-vault-pass          # pbs-01 + storage y job en Proxmox VE
 ```
 
+**Después del rol `seguridad`, `root` ya no entra por SSH** en los CT bastionados. Cualquier arreglo a mano se hace desde Proxmox con `pct exec` / `pct enter`:
+
+```bash
+pct exec 101 -- docker compose -f /opt/aprop/db/compose.yaml ps
+pct enter 112
+```
+
+Si lanzas Ansible desde el propio nodo Proxmox (como `root`), su clave `/root/.ssh/id_ed25519.pub` debe estar en `~debian/.ssh/authorized_keys` de cada CT. Si el CT se bastionó con otra clave, ponla con `pct push`:
+
+```bash
+for ct in 101 112; do
+  pct exec "$ct" -- install -d -m 700 -o debian -g debian /home/debian/.ssh
+  pct push "$ct" /root/.ssh/id_ed25519.pub /home/debian/.ssh/authorized_keys --user debian --group debian --perms 600
+done
+ssh debian@192.168.56.30 true && echo OK
+```
+
+Para que la siguiente pasada del rol no la quite, la misma clave debe estar en `seguridad_admin_claves_ssh` (por defecto, `~/.ssh/id_ed25519.pub` del equipo que lanza Ansible).
+
 Todo de una vez (cuando ya existen los CT y el usuario `debian`):
 `ansible-playbook playbooks/site.yml --limit proxmox,docker,monitorizacion,backups --ask-vault-pass`
 

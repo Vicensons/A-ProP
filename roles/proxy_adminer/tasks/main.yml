@@ -7,10 +7,18 @@
     group: root
     mode: "0755"
 
-- name: Fichero compose.yml
+# compose.yaml es el nombre que docker compose prefiere: si hubiera otro
+# fichero (p. ej. uno hecho a mano), Compose avisaría y usaría compose.yaml.
+- name: Quitar otros ficheros Compose del directorio
+  ansible.builtin.file:
+    path: "{{ proxy_adminer_dir }}/{{ item }}"
+    state: absent
+  loop: [compose.yml, docker-compose.yaml, docker-compose.yml]
+
+- name: Fichero compose.yaml
   ansible.builtin.template:
-    src: compose.yml.j2
-    dest: "{{ proxy_adminer_dir }}/compose.yml"
+    src: compose.yaml.j2
+    dest: "{{ proxy_adminer_dir }}/compose.yaml"
     owner: root
     group: root
     mode: "0644"
@@ -30,5 +38,6 @@
     project_src: "{{ proxy_adminer_dir }}"
     state: present
     pull: missing
+    remove_orphans: true
     wait: true
     wait_timeout: 60
