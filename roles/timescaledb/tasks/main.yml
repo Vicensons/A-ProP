@@ -64,6 +64,9 @@
         chdir: "{{ timescaledb_dir }}"
       register: timescaledb_existe_lecturas
       changed_when: false
+      check_mode: false
+      # En --check el contenedor puede no existir aún: no es un error
+      failed_when: timescaledb_existe_lecturas.rc != 0 and not ansible_check_mode
 
     - name: Crear la hypertable lecturas
       ansible.builtin.command:
