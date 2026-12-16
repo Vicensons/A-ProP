@@ -30,7 +30,7 @@ El laboratorio usa **tres puentes**. No hay red de tránsito ni zona de datos ap
 
 | Puente | Red | Puerto físico | Zona | Puerta de enlace de la zona |
 |--------|-----|---------------|------|-----------------------------|
-| `vmbr0` | `10.112.206.0/26` (Proxmox `.31`) | `nic0` | **WAN**: red del colegio, salida a Internet. Aquí está la WAN de OPNsense | `10.112.206.1` |
+| `vmbr0` | `10.112.206.0/26` (Proxmox `.31` hoy; la asigna el DHCP del colegio y puede cambiar) | `nic0` | **WAN**: red del colegio, salida a Internet. Aquí está la WAN de OPNsense | `10.112.206.1` |
 | `vmbr1` | `192.168.56.0/24` (Proxmox `.10`, OPNsense `.20`) | `enp0s8` | **Gestión** (*host-only* de VirtualBox, acceso desde el PC) | — (sin gateway en los CT) |
 | `vmbr3` | `192.168.30.0/24` | ninguno | **Servicios**: `eth1` de los CT, salida a Internet con NAT de OPNsense | OPNsense `192.168.30.1` |
 

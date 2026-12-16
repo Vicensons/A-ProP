@@ -15,6 +15,7 @@ Salvo que se indique otra cosa, los comandos se lanzan en la shell de Proxmox (`
 | 5 | HTTPS en Nginx (`docker-01`) | ✅ `301` → `443`, cabeceras de seguridad y **`403` fuera de gestión** |
 | 6 | Deduplicación y verificación en PBS | ✅ **~98 %** de los datos reutilizados y verificación **OK** |
 | 7 | Tareas programadas de copia y mantenimiento | ✅ Backup L-V 18:30 (`repeat-missed`), GC L-V 19:00 y verify L-V 19:15 |
+| 8 | Recuperación tras una caída no planificada de VirtualBox | ✅ Arranque ordenado sin intervención: VM 200, CT 140, 101, 112 y 111 |
 
 ---
 
@@ -169,3 +170,32 @@ ssh root@192.168.56.40 proxmox-backup-manager verify-job list             # veri
 ```
 
 **Resultado:** las tres tareas están creadas con esos horarios. Con `repeat-missed`, si el laboratorio está apagado a las 18:30 la copia se lanza al encenderlo.
+
+---
+
+## 8. Recuperación tras una caída no planificada (incidencia real)
+
+**Qué pasó:** tras **3 h 40 min** encendida, VirtualBox paró la VM de Proxmox con un *Guru Meditation*. Es un error interno de VirtualBox con la virtualización anidada, no de Proxmox ni de los servicios. Así queda en el log de VirtualBox del equipo anfitrión:
+
+```bash
+grep -aiE "VERR_|VINF_EM_TRIPLE|Guru Meditation" ~/"VirtualBox VMs/Proxmox-AProP/Logs/VBox.log.1" | head -5
+```
+
+```text
+03:40:25.102353 !!         VCPU1: Guru Meditation -1676 (VERR_PGM_MAPPING_IPE)
+03:40:25.132787   rcLastExitToR3     = VERR_PGM_MAPPING_IPE
+03:40:25.154209 emR3Debug: rc=VERR_PGM_MAPPING_IPE
+03:41:10.109845 GUI: User requested to power VM off on Guru Meditation.
+```
+
+**Recuperación:** se volvió a arrancar la VM de Proxmox. El orden de arranque (rol `pve_arranque`, `onboot`) levantó **la VM 200 (OPNsense) y después los CT 140, 101, 112 y 111** sin intervención manual.
+
+```bash
+qm list; pct list                              # VM 200 y CT 101/111/112/140 running
+ssh debian@192.168.56.12 "curl -s localhost:9090/api/v1/targets" \
+  | grep -o '"health":"[a-z]*"' | sort | uniq -c
+```
+
+**Mitigación:** `onboot` con OPNsense primero y copias diarias en PBS (L-V 18:30 con `repeat-missed`, que lanza la copia perdida al volver a encender). El riesgo de fondo, la virtualización anidada en VirtualBox, desaparece en producción con Proxmox sobre hardware físico. Ver *Riesgos y mejoras pendientes* en el README.
+
+> La IP de `vmbr0` la asigna el DHCP del colegio (hoy `10.112.206.31`) y puede cambiar entre arranques: comprobarla con `ip -br addr show vmbr0`.
