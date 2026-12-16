@@ -5,3 +5,6 @@ collections:
     version: ">=1.5.0"
   - name: community.general
     version: ">=8.0.0"
+  # docker_compose_v2 con wait (solo necesita el CLI de Docker en el destino)
+  - name: community.docker
+    version: ">=3.10.0"

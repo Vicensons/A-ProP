@@ -1,0 +1,18 @@
+---
+# docker-01: Docker CE, TimescaleDB (/opt/aprop/db), Nginx + Adminer (/opt/aprop/proxy)
+# y node_exporter. Necesita variables/vault.yml (vault_db_password).
+- name: Stack de servicios en Docker
+  hosts: docker
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../variables/vault.yml
+  roles:
+    - role: docker
+      tags: [docker]
+    - role: node_exporter
+      tags: [node_exporter]
+    - role: timescaledb
+      tags: [timescaledb]
+    - role: proxy_adminer
+      tags: [proxy]

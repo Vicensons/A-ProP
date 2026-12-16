@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+groups:
+  - name: aprop
+    rules:
+      - alert: NodoCaido
+        expr: up == 0
+        for: {{ monitorizacion_alerta_caido_para }}
+        labels:
+          severity: critical
+        annotations:
+          summary: "{% raw %}{{ $labels.instance }}{% endraw %} no responde"
+          description: "El target {% raw %}{{ $labels.instance }}{% endraw %} del job {% raw %}{{ $labels.job }}{% endraw %} lleva caído más de {{ monitorizacion_alerta_caido_para }}."

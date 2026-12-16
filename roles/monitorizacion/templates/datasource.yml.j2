@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: {{ monitorizacion_grafana_ds_uid }}
+    access: proxy
+    url: http://localhost:9090
+    isDefault: true
+    editable: false

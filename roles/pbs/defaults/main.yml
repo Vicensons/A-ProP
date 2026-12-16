@@ -1,0 +1,15 @@
+---
+# Proxmox Backup Server 4.x sobre Debian 13 (trixie), dentro del LXC pbs-01.
+# El keyring de Proxmox se copia del nodo PVE (ya lo tiene y no hace falta descargarlo).
+pbs_host_proxmox: "{{ groups['proxmox'][0] }}"
+pbs_keyring: /usr/share/keyrings/proxmox-archive-keyring.gpg
+pbs_repo_url: http://download.proxmox.com/debian/pbs
+pbs_repo_componente: pbs-no-subscription
+
+pbs_datastore: aprop
+pbs_datastore_ruta: /mnt/datastore/aprop
+
+# Usuario con el que Proxmox VE sube los backups
+pbs_usuario: backup@pbs
+pbs_usuario_password: "{{ vault_pbs_backup_password }}"
+pbs_usuario_rol: DatastoreBackup

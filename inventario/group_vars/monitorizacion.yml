@@ -1,3 +1,7 @@
 ---
 seguridad_nft_reglas_grupo:
   - { puerto: 9090, origen: "{{ red_gestion }}", comentario: "Prometheus web" }
+  - { puerto: 3000, origen: "{{ red_gestion }}", comentario: "Grafana web" }
+
+# Nodos que recoge el job aprop-nodes (node_exporter :9100)
+monitorizacion_targets_nodos: "{{ groups['docker'] | map('extract', hostvars, 'ansible_host') | map('regex_replace', '$', ':9100') | list }}"

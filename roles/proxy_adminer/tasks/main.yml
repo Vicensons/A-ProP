@@ -1,0 +1,34 @@
+---
+- name: Directorio del proyecto
+  ansible.builtin.file:
+    path: "{{ proxy_adminer_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Fichero compose.yml
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ proxy_adminer_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+# nginx.conf va montado como volumen: Compose no ve sus cambios, lo reinicia el handler
+- name: Configuración de Nginx
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: "{{ proxy_adminer_dir }}/nginx.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reiniciar nginx del proxy
+
+- name: Levantar Nginx + Adminer
+  community.docker.docker_compose_v2:
+    project_src: "{{ proxy_adminer_dir }}"
+    state: present
+    pull: missing
+    wait: true
+    wait_timeout: 60

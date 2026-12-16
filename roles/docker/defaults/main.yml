@@ -1,0 +1,13 @@
+---
+# Docker CE desde el repositorio oficial (no el docker.io de Debian)
+docker_repo_url: https://download.docker.com/linux/debian
+docker_gpg_url: https://download.docker.com/linux/debian/gpg
+docker_paquetes:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+# Ficheros .list que pudo dejar la instalación a mano (se sustituyen por docker.sources)
+docker_listas_antiguas:
+  - /etc/apt/sources.list.d/docker.list

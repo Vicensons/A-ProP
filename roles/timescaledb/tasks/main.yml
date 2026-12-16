@@ -1,0 +1,67 @@
+---
+- name: Comprobar que hay contraseña de la base de datos
+  ansible.builtin.assert:
+    that:
+      - timescaledb_password is defined
+      - timescaledb_password | length >= 12
+      - "'<' not in timescaledb_password"
+    fail_msg: "Define vault_db_password (mín. 12 caracteres) en variables/vault.yml"
+    quiet: true
+
+- name: Directorio del proyecto
+  ansible.builtin.file:
+    path: "{{ timescaledb_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Fichero .env con las credenciales
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ timescaledb_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Fichero compose.yml
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ timescaledb_dir }}/compose.yml"
+    owner: root
+    group: root
+    mode: "0644"
+
+# Compose detecta los cambios de compose.yml y .env y recrea el contenedor.
+# wait: espera a que el healthcheck (pg_isready) dé healthy.
+- name: Levantar TimescaleDB
+  community.docker.docker_compose_v2:
+    project_src: "{{ timescaledb_dir }}"
+    state: present
+    pull: missing
+    wait: true
+    wait_timeout: 120
+
+- name: Hypertable de prueba
+  when: timescaledb_tabla_prueba | bool
+  block:
+    - name: Comprobar si existe la tabla lecturas
+      ansible.builtin.command:
+        cmd: >-
+          docker compose exec -T db
+          psql -U {{ timescaledb_usuario }} -d {{ timescaledb_bd }} -tAc
+          "SELECT to_regclass('public.lecturas') IS NOT NULL"
+        chdir: "{{ timescaledb_dir }}"
+      register: timescaledb_existe_lecturas
+      changed_when: false
+
+    - name: Crear la hypertable lecturas
+      ansible.builtin.command:
+        cmd: >-
+          docker compose exec -T db
+          psql -v ON_ERROR_STOP=1 -U {{ timescaledb_usuario }} -d {{ timescaledb_bd }} -f -
+        chdir: "{{ timescaledb_dir }}"
+        stdin: "{{ lookup('ansible.builtin.template', 'lecturas.sql.j2') }}"
+      when: timescaledb_existe_lecturas.stdout | trim != 't'
+      changed_when: true

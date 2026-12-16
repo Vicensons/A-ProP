@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# crear_lxc.sh — Crea los contenedores LXC Debian 12 de A ProP en Proxmox VE.
+# crear_lxc.sh — Crea los contenedores LXC Debian (12 o 13) de A ProP en Proxmox VE.
 #
 # Se ejecuta como root EN el nodo Proxmox (pve-edge-01). Es idempotente:
 # si un CT ya existe, lo salta. Los datos salen de inventario/inventory.ini y
@@ -7,27 +7,33 @@
 #
 # Uso:
 #   ./crear_lxc.sh -k /root/id_ed25519.pub            # crea todos
-#   ./crear_lxc.sh -k /root/id_ed25519.pub bastion-ansible prometheus-srv
+#   ./crear_lxc.sh -k /root/id_ed25519.pub docker-01 prometheus-srv pbs-01
 #   ./crear_lxc.sh -n                                 # simulación: muestra los comandos
 #   ./crear_lxc.sh -l                                 # lista la tabla de CTs
 set -euo pipefail
 
 # ---------------------------------------------------------------------------
-# Tabla de contenedores: CTID hostname bridge IP/CIDR gateway cores RAM(MB) disco(GB)
-# El CTID codifica la zona: 11x gestión, 2xx DMZ, 4xx datos.
+# Tabla de contenedores:
+#   CTID hostname bridge IP/CIDR gateway cores RAM(MB) disco(GB) debian features
+# El CTID codifica la zona: 1xx gestión, 2xx DMZ, 4xx datos.
+# Docker en LXC sin privilegios necesita keyctl=1 además de nesting=1.
 # ---------------------------------------------------------------------------
 CONTENEDORES=(
-  "111 bastion-ansible vmbr1 192.168.56.11/24 192.168.56.10 1 1024 15"
-  "112 prometheus-srv  vmbr1 192.168.56.12/24 192.168.56.10 1 2048 30"
-  "210 nginx-proxy     vmbr3 192.168.20.10/24 192.168.20.1  1 1024 10"
-  "211 grafana-app     vmbr3 192.168.20.11/24 192.168.20.1  1 2048 20"
-  "410 timescale-db    vmbr4 192.168.40.10/24 192.168.40.1  4 8192 200"
-  "420 broker-mqtt     vmbr4 192.168.40.20/24 192.168.40.1  2 2048 30"
+  "101 docker-01       vmbr1 192.168.56.30/24 192.168.56.10 2 2048 16  12 nesting=1,keyctl=1"
+  "111 bastion-ansible vmbr1 192.168.56.11/24 192.168.56.10 1 1024 15  12 nesting=1"
+  "112 prometheus-srv  vmbr1 192.168.56.12/24 192.168.56.10 1 2048 30  12 nesting=1"
+  "140 pbs-01          vmbr1 192.168.56.40/24 192.168.56.10 2 2048 32  13 nesting=1"
+  "210 nginx-proxy     vmbr3 192.168.20.10/24 192.168.20.1  1 1024 10  12 nesting=1"
+  "211 grafana-app     vmbr3 192.168.20.11/24 192.168.20.1  1 2048 20  12 nesting=1"
+  "410 timescale-db    vmbr4 192.168.40.10/24 192.168.40.1  4 8192 200 12 nesting=1"
+  "420 broker-mqtt     vmbr4 192.168.40.20/24 192.168.40.1  2 2048 30  12 nesting=1"
 )
 
 ALMACEN_PLANTILLAS="${ALMACEN_PLANTILLAS:-local}"     # donde se guardan las plantillas
 ALMACEN_DISCOS="${ALMACEN_DISCOS:-local-lvm}"         # donde van los rootfs
-PLANTILLA_PATRON="debian-12-standard"
+ARQUITECTURA="amd64"                                  # pveam también lista arm64: se filtra
+DNS="${DNS:-10.239.3.7 1.1.1.1}"                       # nameserver de los CT
+DOMINIO="${DOMINIO:-aprop.local}"                      # searchdomain de los CT
 APT_MIRROR="${APT_MIRROR:-ftp.es.debian.org}"          # sustituye a deb.debian.org en los CT
 CLAVE_SSH=""
 SIMULAR=0
@@ -51,24 +57,28 @@ uso() {
 }
 
 listar() {
-  printf '%-6s %-16s %-6s %-18s %-14s %5s %7s %6s\n' CTID HOSTNAME BRIDGE IP GATEWAY CORES RAM_MB DISCO
+  local formato='%-5s %-16s %-6s %-18s %-14s %5s %7s %6s %7s %s\n'
+  # shellcheck disable=SC2059
+  printf "$formato" CTID HOSTNAME BRIDGE IP GATEWAY CORES RAM_MB DISCO DEBIAN FEATURES
   for linea in "${CONTENEDORES[@]}"; do
-    # shellcheck disable=SC2086
-    printf '%-6s %-16s %-6s %-18s %-14s %5s %7s %6s\n' $linea
+    # shellcheck disable=SC2086,SC2059
+    printf "$formato" $linea
   done
 }
 
-# Descarga (si falta) la plantilla Debian 12 más reciente y devuelve su volid
+# Descarga (si falta) la plantilla Debian <versión> amd64 más reciente y devuelve su volid.
+# Ojo: pveam available lista también plantillas arm64; sin filtrar, sort -V puede elegirlas.
 obtener_plantilla() {
-  local volid nombre
-  volid=$(pveam list "$ALMACEN_PLANTILLAS" 2>/dev/null | awk -v p="$PLANTILLA_PATRON" '$1 ~ p {print $1}' | sort -V | tail -1)
+  local version=$1 volid nombre
+  local patron="debian-${version}-standard_.*_${ARQUITECTURA}[.]tar"
+  volid=$(pveam list "$ALMACEN_PLANTILLAS" 2>/dev/null | awk -v p="$patron" '$1 ~ p {print $1}' | sort -V | tail -1)
   if [[ -n "$volid" ]]; then
     echo "$volid"; return
   fi
-  log "Descargando la plantilla $PLANTILLA_PATRON en $ALMACEN_PLANTILLAS..." >&2
+  log "Descargando la plantilla Debian $version $ARQUITECTURA en $ALMACEN_PLANTILLAS..." >&2
   pveam update >/dev/null
-  nombre=$(pveam available --section system | awk -v p="$PLANTILLA_PATRON" '$2 ~ p {print $2}' | sort -V | tail -1)
-  [[ -n "$nombre" ]] || error "No se encuentra $PLANTILLA_PATRON en pveam available"
+  nombre=$(pveam available --section system | awk -v p="$patron" '$2 ~ p {print $2}' | sort -V | tail -1)
+  [[ -n "$nombre" ]] || error "No se encuentra debian-${version}-standard ($ARQUITECTURA) en pveam available"
   if (( SIMULAR )); then
     echo "$ALMACEN_PLANTILLAS:vztmpl/$nombre"; return
   fi
@@ -77,7 +87,7 @@ obtener_plantilla() {
 }
 
 crear_ct() {
-  local ctid=$1 nombre=$2 bridge=$3 ip=$4 gw=$5 cores=$6 ram=$7 disco=$8 plantilla=$9
+  local ctid=$1 nombre=$2 bridge=$3 ip=$4 gw=$5 cores=$6 ram=$7 disco=$8 features=${10} plantilla=${11}
 
   if pct status "$ctid" &>/dev/null; then
     ok "CT $ctid ($nombre) ya existe: se salta"
@@ -88,12 +98,14 @@ crear_ct() {
   ejecutar pct create "$ctid" "$plantilla" \
     --hostname "$nombre" \
     --unprivileged 1 \
-    --features nesting=1 \
+    --features "$features" \
     --cores "$cores" \
     --memory "$ram" \
     --swap 512 \
     --rootfs "${ALMACEN_DISCOS}:${disco}" \
     --net0 "name=eth0,bridge=${bridge},ip=${ip},gw=${gw},firewall=1" \
+    --nameserver "$DNS" \
+    --searchdomain "$DOMINIO" \
     --ssh-public-keys "$CLAVE_SSH" \
     --timezone Europe/Madrid \
     --onboot 1 \
@@ -134,11 +146,8 @@ main() {
     CLAVE_SSH=/root/.ssh/id_ed25519.pub
   fi
 
-  local plantilla
-  plantilla=$(obtener_plantilla)
-  log "Plantilla: $plantilla"
-
-  local linea campos encontrado
+  local linea campos encontrado plantilla ids=()
+  declare -A plantillas=()
   for linea in "${CONTENEDORES[@]}"; do
     read -r -a campos <<<"$linea"
     if (( $# > 0 )); then
@@ -148,11 +157,19 @@ main() {
       done
       (( encontrado )) || continue
     fi
+    if [[ -z "${plantillas[${campos[8]}]:-}" ]]; then
+      plantillas[${campos[8]}]=$(obtener_plantilla "${campos[8]}")
+      log "Plantilla Debian ${campos[8]}: ${plantillas[${campos[8]}]}"
+    fi
+    plantilla=${plantillas[${campos[8]}]}
     crear_ct "${campos[@]}" "$plantilla"
+    ids+=("${campos[0]}")
   done
 
   log "Estado final:"
-  pct list | awk 'NR==1 || $1 ~ /^(111|112|210|211|410|420)$/'
+  local filtro_ids
+  filtro_ids=$(IFS='|'; echo "${ids[*]}")
+  pct list | awk -v ids="^(${filtro_ids})$" 'NR==1 || $1 ~ ids'
 }
 
 main "$@"

@@ -1,0 +1,10 @@
+---
+- name: Recargar prometheus
+  ansible.builtin.service:
+    name: prometheus
+    state: reloaded
+
+- name: Reiniciar grafana
+  ansible.builtin.service:
+    name: grafana-server
+    state: restarted

@@ -1,0 +1,4 @@
+---
+# Docker escribe sus propias reglas (iptables-nft) para publicar puertos y
+# el "flush ruleset" del rol seguridad las borraría: aquí no se gestiona nftables.
+seguridad_firewall_activo: false

@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+global:
+  scrape_interval: {{ monitorizacion_intervalo }}
+  evaluation_interval: {{ monitorizacion_intervalo }}
+
+rule_files:
+  - /etc/prometheus/rules/aprop.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: node
+    static_configs:
+      - targets: ["localhost:9100"]
+        labels:
+          instance: {{ inventory_hostname }}
+
+  - job_name: aprop-nodes
+    static_configs:
+      - targets:
+{% for target in monitorizacion_targets_nodos %}
+          - "{{ target }}"
+{% endfor %}

@@ -1,0 +1,42 @@
+---
+- name: Instalar Prometheus
+  ansible.builtin.apt:
+    name: prometheus
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Directorio de reglas
+  ansible.builtin.file:
+    path: /etc/prometheus/rules
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Las reglas van antes que prometheus.yml: promtool las carga al validar la config
+- name: Reglas de alerta
+  ansible.builtin.template:
+    src: reglas.yml.j2
+    dest: /etc/prometheus/rules/aprop.yml
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/bin/promtool check rules %s
+  notify: Recargar prometheus
+
+- name: Configuración de Prometheus
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /etc/prometheus/prometheus.yml
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/bin/promtool check config %s
+  notify: Recargar prometheus
+
+- name: Servicio prometheus activo y habilitado
+  ansible.builtin.service:
+    name: prometheus
+    state: started
+    enabled: true

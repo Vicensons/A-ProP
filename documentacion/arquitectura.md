@@ -64,7 +64,8 @@ Documento de referencia de la infraestructura *Edge* de A ProP. Recoge la red de
 | `opnsense-gw` | KVM | OPNsense (FreeBSD) | vmbr2 / vmbr3 / vmbr4 | `.10.2` / `.20.1` / `.40.1` | 2 | 2 GB | 20 GB |
 | `bastion-ansible` | LXC | Debian 12 | vmbr1 | `192.168.56.11` | 1 | 1 GB | 15 GB |
 | `prometheus-srv` | LXC | Debian 12 | vmbr1 | `192.168.56.12` | 1 | 2 GB | 30 GB |
-| `pbs-server` | VM | Proxmox Backup Server | vmbr1 | `192.168.56.13` | 2 | 4 GB | 500 GB |
+| `docker-01` (CT 101) | LXC | Debian 12 (Docker: TimescaleDB, Nginx, Adminer) | vmbr1 | `192.168.56.30` | 2 | 2 GB | 16 GB |
+| `pbs-01` (CT 140) | LXC | Debian 13 (Proxmox Backup Server 4) | vmbr1 | `192.168.56.40` | 2 | 2 GB | 32 GB |
 | `nginx-proxy` | LXC | Debian 12 | vmbr3 | `192.168.20.10` | 1 | 1 GB | 10 GB |
 | `grafana-app` | LXC | Debian 12 | vmbr3 | `192.168.20.11` | 1 | 2 GB | 20 GB |
 | `timescale-db` | LXC | Debian 12 (PostgreSQL 16) | vmbr4 | `192.168.40.10` | 4 | 8 GB | 200 GB |
@@ -188,7 +189,7 @@ Sensores IoT ──MQTTS 8883──▶ broker-mqtt ──▶ timescale-db ◀─
    (zona datos 192.168.40.0/24)                                (zona DMZ 192.168.20.0/24)
                                     ▲
      prometheus-srv ── node_exporter 9100 en todos los nodos (desde gestión 192.168.56.0/24)
-     pbs-server ── backups programados de LXC/VMs
+     pbs-01 ── backups programados de LXC/VMs
 ```
 
 ### 3.2. Acceso administrativo
@@ -216,7 +217,7 @@ El *Blueprint* (Tarea 10) define para producción un micro-nodo físico con VLAN
 |------|-----------|-------------|
 | Proxmox VE | `10.90.10.2` | `192.168.56.10` |
 | Bastión Ansible | `10.90.10.5` | `192.168.56.11` |
-| PBS | `10.90.10.10` | `192.168.56.13` |
+| PBS | `10.90.10.10` | `192.168.56.40` |
 | Prometheus | `10.90.10.15` | `192.168.56.12` |
 | Broker MQTT | `10.90.20.5` (DMZ) | `192.168.40.20` (datos) |
 | Grafana / Nginx | `10.90.20.10` | `192.168.20.10` (Nginx) y `192.168.20.11` (Grafana) |

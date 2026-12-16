@@ -11,3 +11,6 @@ variables/vault.yml
 *.retry
 *.swp
 .DS_Store
+
+# Ficheros que Ansible trae del nodo Proxmox (keyring de PBS)
+.cache/

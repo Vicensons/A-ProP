@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  role_name: timescaledb
+  namespace: aprop
+  author: Vicente Ortiz Lluch
+  description: PostgreSQL 16 + TimescaleDB en Docker Compose con hypertable de prueba
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+dependencies: []

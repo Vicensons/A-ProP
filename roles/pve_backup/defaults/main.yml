@@ -1,0 +1,24 @@
+---
+# Se ejecuta en el nodo Proxmox VE (pve-edge-01) como root.
+pve_backup_pbs_host: "{{ groups['backups'][0] }}"
+
+# --- Almacenamiento PBS en Datacenter -> Storage ---
+pve_backup_storage: pbs-aprop
+pve_backup_servidor: "{{ hostvars[pve_backup_pbs_host]['ansible_host'] }}"
+pve_backup_datastore: aprop
+pve_backup_usuario: backup@pbs
+pve_backup_password: "{{ vault_pbs_backup_password }}"
+# Por defecto la huella que lee el rol pbs en la misma ejecución; si solo se
+# ejecuta este rol, se toma vault_pbs_fingerprint de variables/vault.yml.
+pve_backup_fingerprint: "{{ hostvars[pve_backup_pbs_host]['pbs_fingerprint'] | default(vault_pbs_fingerprint | default('')) }}"
+
+# --- Tarea de backup (Datacenter -> Backup) ---
+pve_backup_job_id: aprop-diario
+pve_backup_horario: "mon..fri 18:30"
+# El propio PBS no se copia en sí mismo
+pve_backup_excluir: [140]
+pve_backup_modo: snapshot
+pve_backup_retencion:
+  keep-daily: 7
+  keep-weekly: 4
+pve_backup_repeat_missed: true
