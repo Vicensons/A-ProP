@@ -45,20 +45,63 @@
     update_cache: true
     cache_valid_time: 3600
 
-- name: Conexión del exporter (/etc/default)
-  ansible.builtin.template:
-    src: prometheus-postgres-exporter.j2
-    dest: /etc/default/prometheus-postgres-exporter
+# La unidad del paquete arrancaba con DATA_SOURCE_NAME vacío ("malformed dsn \"\"").
+# Se usa una unidad propia con DATA_SOURCE_URI/USER/PASS_FILE.
+- name: Directorio de la contraseña
+  ansible.builtin.file:
+    path: "{{ postgres_exporter_fichero_password | dirname }}"
+    state: directory
+    owner: root
+    group: prometheus
+    mode: "0750"
+
+- name: Contraseña del usuario de monitorización
+  ansible.builtin.copy:
+    content: "{{ postgres_exporter_password }}\n"
+    dest: "{{ postgres_exporter_fichero_password }}"
     owner: root
     group: prometheus
     mode: "0640"
   no_log: true
   notify: Reiniciar postgres_exporter
 
+# Quita la contraseña que dejó aquí la versión anterior del rol
+- name: Fichero /etc/default sin credenciales
+  ansible.builtin.template:
+    src: default.j2
+    dest: /etc/default/prometheus-postgres-exporter
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Unidad systemd de postgres_exporter
+  ansible.builtin.template:
+    src: prometheus-postgres-exporter.service.j2
+    dest: /etc/systemd/system/prometheus-postgres-exporter.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reiniciar postgres_exporter
+
 - name: Servicio postgres_exporter activo y habilitado
-  ansible.builtin.service:
+  ansible.builtin.systemd_service:
     name: prometheus-postgres-exporter
     state: started
     enabled: true
+    daemon_reload: true
   # En --check el paquete aún no está instalado la primera vez
   ignore_errors: "{{ ansible_check_mode }}"
+
+# Los handlers se ejecutan ya, para comprobar el exporter con la configuración nueva
+- name: Aplicar los cambios pendientes
+  ansible.builtin.meta: flush_handlers
+
+- name: Comprobar que el exporter conecta con PostgreSQL (pg_up 1)
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ postgres_exporter_puerto }}/metrics"
+    return_content: true
+  register: postgres_exporter_metricas
+  until: postgres_exporter_metricas.content | default('') is search('(?m)^pg_up 1')
+  retries: 6
+  delay: 5
+  when: not ansible_check_mode

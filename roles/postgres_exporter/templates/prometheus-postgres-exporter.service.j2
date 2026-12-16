@@ -1,0 +1,23 @@
+# {{ ansible_managed }}
+# Unidad propia: sustituye a la del paquete (/lib/systemd/system) y no lee
+# /etc/default/prometheus-postgres-exporter. La contraseña va en un fichero
+# aparte (DATA_SOURCE_PASS_FILE), así no hace falta codificarla en una URL.
+[Unit]
+Description=Prometheus exporter for PostgreSQL (A-ProP)
+Documentation=https://github.com/prometheus-community/postgres_exporter
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=simple
+User=prometheus
+Group=prometheus
+Environment="DATA_SOURCE_URI={{ postgres_exporter_bd_host }}:{{ postgres_exporter_bd_puerto }}/{{ postgres_exporter_bd }}?sslmode=disable"
+Environment="DATA_SOURCE_USER={{ postgres_exporter_usuario }}"
+Environment="DATA_SOURCE_PASS_FILE={{ postgres_exporter_fichero_password }}"
+ExecStart=/usr/bin/prometheus-postgres-exporter --web.listen-address=:{{ postgres_exporter_puerto }}
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

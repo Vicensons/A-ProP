@@ -1,4 +1,0 @@
-# {{ ansible_managed }}
-# Leído por prometheus-postgres-exporter.service (EnvironmentFile)
-DATA_SOURCE_NAME='postgresql://{{ postgres_exporter_usuario | urlencode }}:{{ postgres_exporter_password | urlencode | replace('/', '%2F') }}@{{ postgres_exporter_bd_host }}:{{ postgres_exporter_bd_puerto }}/{{ postgres_exporter_bd }}?sslmode=disable'
-ARGS="--web.listen-address=:{{ postgres_exporter_puerto }}"

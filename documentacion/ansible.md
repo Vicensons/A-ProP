@@ -177,7 +177,7 @@ Qué hace cada pieza:
 
 - **Grupos del inventario.** `node_exporter` (proxmox, automatizacion, monitorizacion, docker, backups) y `postgres_exporter` (docker). Prometheus genera sus targets a partir de ellos: para añadir un nodo basta con meterlo en uno de esos grupos.
 - **Rol `firewall_exporters`.** En los hosts sin el firewall del rol `seguridad` (Proxmox, PBS y Docker) crea una tabla nftables **propia** (`/etc/aprop/exporters.nft`, servicio `aprop-exporters-nft`) que solo acepta 9100/9187 desde `192.168.56.12` y descarta el resto. No hace `flush ruleset`, así que no toca las reglas de Docker ni del firewall de Proxmox. Se activa con `firewall_exporters_activo: true` en `group_vars/proxmox.yml`, `backups.yml` y `docker.yml`.
-- **Rol `postgres_exporter`.** Crea en la TimescaleDB el usuario `aprop_monitor` con el rol `pg_monitor` (solo estadísticas, sin acceso a las tablas de datos, transacciones de solo lectura) e instala `prometheus-postgres-exporter` de Debian **en el host**, no en Docker, para que su puerto pase por la cadena `input` de nftables. La contraseña es `vault_db_monitor_password` y va en `/etc/default/prometheus-postgres-exporter` (`0640 root:prometheus`).
+- **Rol `postgres_exporter`.** Crea en la TimescaleDB el usuario `aprop_monitor` con el rol `pg_monitor` (solo estadísticas, sin acceso a las tablas de datos, transacciones de solo lectura) e instala `prometheus-postgres-exporter` de Debian **en el host**, no en Docker, para que su puerto pase por la cadena `input` de nftables. La contraseña es `vault_db_monitor_password` y va en `/etc/prometheus-postgres-exporter/password` (`0640 root:prometheus`). El servicio usa una unidad propia, `/etc/systemd/system/prometheus-postgres-exporter.service`, con `DATA_SOURCE_URI`, `DATA_SOURCE_USER` y `DATA_SOURCE_PASS_FILE`; no lee `/etc/default`. Al final el rol comprueba que `/metrics` da `pg_up 1`.
 - **Prometheus.** Jobs `prometheus`, `aprop-nodes` (todos los node_exporter, también el propio `192.168.56.12:9100`) y `aprop-postgres`. El job `node` antiguo (`localhost:9100`) desaparece porque ahora `prometheus-srv` está en `aprop-nodes`. Nueva alerta `PostgreSQLCaido` (`pg_up == 0`).
 - **Grafana.** Dashboard **9628 (PostgreSQL Database)** en la carpeta `A-ProP`, junto al 1860. Sus variables están pensadas para Kubernetes (`kubernetes_namespace`, `release`): por eso el job `aprop-postgres` añade esas dos etiquetas (`aprop` y el nombre del host) y el dashboard funciona sin tocar el JSON.
 - **Métricas de PBS.** PBS 4 no publica métricas en formato Prometheus (`:8007` no tiene `/metrics`); solo envía a un *metric server* InfluxDB. Se queda con node_exporter, que ya da CPU, RAM, disco del datastore y red.
@@ -258,7 +258,7 @@ ansible-playbook playbooks/monitorizacion.yml --ask-vault-pass
 ansible-playbook playbooks/monitorizacion.yml --ask-vault-pass
 ```
 
-Por partes, con etiquetas: `--tags node_exporter,firewall_exporters`, `--tags postgres_exporter` o `--tags monitorizacion`.
+Por partes, con etiquetas: `--tags node_exporter,firewall_exporters`, `--tags monitorizacion` o `--tags postgres_exporter`. Los plays van en ese orden: Prometheus se configura antes que postgres_exporter, así un fallo en la base de datos no le impide recibir los targets nuevos.
 
 ### Verificación
 
@@ -295,6 +295,7 @@ En Grafana (`http://192.168.56.12:3000` → *Dashboards* → *A-ProP* → *Postg
 
 | Síntoma | Causa y solución |
 |---------|------------------|
+| `Failed to create PostgresCollector … malformed dsn ""` en `journalctl -u prometheus-postgres-exporter` | El exporter arrancó sin cadena de conexión (la unidad del paquete con `/etc/default`). Lo corrige la unidad propia del rol: vuelve a ejecutar `--tags postgres_exporter` |
 | `Define vault_db_monitor_password` | Falta la variable en `variables/vault.yml` (paso 1) |
 | `pg_up 0` o alerta `PostgreSQLCaido` | El contenedor `db` está parado o la contraseña no coincide. Para volver a fijarla desde el Vault: `ansible-playbook playbooks/monitorizacion.yml --ask-vault-pass --tags postgres_exporter -e postgres_exporter_actualizar_password=true` |
 | Target `down` con `context deadline exceeded` | El puerto está filtrado: revisa `nft list ruleset` en ese host. En los CT con el rol `seguridad` el 9100 se abre en `group_vars/all.yml` (`seguridad_nft_reglas_comunes`) |
