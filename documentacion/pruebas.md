@@ -16,7 +16,7 @@ Salvo que se indique otra cosa, los comandos se lanzan en la shell de Proxmox (`
 | 6 | Deduplicación y verificación en PBS | ✅ **~98 %** de los datos reutilizados y verificación **OK** |
 | 7 | Tareas programadas de copia y mantenimiento | ✅ Backup L-V 18:30 (`repeat-missed`), GC L-V 19:00 y verify L-V 19:15 |
 | 8 | Recuperación tras una caída no planificada de VirtualBox | ✅ Arranque ordenado sin intervención: VM 200, CT 140, 101, 112 y 111 |
-| 9 | Copia externa 3-2-1 en el PC y restauración desde ella | ⏳ Pendiente de ejecutar |
+| 9 | Copia externa 3-2-1 en el PC y restauración desde ella | ✅ CT 101 copiado al PC en **116 s** (1,8 GB) y restaurado desde esa copia en **79 s** |
 
 ---
 
@@ -234,5 +234,15 @@ ssh-copy-id root@192.168.56.10
 (crontab -l 2>/dev/null; echo '30 19 * * 1-5 $HOME/A-ProP/scripts/copia_externa.sh >/dev/null 2>&1') | crontab -
 ```
 
-**Resultado:** *pendiente de ejecutar en el laboratorio.*
+**Resultado:**
+
+| Paso | Salida |
+|------|--------|
+| Copia externa del CT 101 (`docker-01`) | OK en **116 s**, **1,8 GB** (`.tar.zst` + `.sha256`), 0 fallos; quedan 235 GB libres en el PC |
+| Integridad | `sha256sum -c`: **OK** |
+| Envío del PC a Proxmox | 1757 MB en **14 s** |
+| Restauración en CT 199 sin red | Restaurado y arrancado en **79 s** (envío incluido), `hostname`: `docker-01`, disco `4.4G/16G` |
+| Limpieza | `ID 199 destruido` |
+
+La copia 3 existe fuera de la VM de Proxmox y se recupera sin PBS: con esto se cumple la regla 3-2-1 en el laboratorio.
 

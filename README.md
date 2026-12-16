@@ -336,7 +336,7 @@ Resultados obtenidos en el laboratorio. Procedimiento y salidas en [documentacio
 | Deduplicación y verificación PBS | **~98 %** de los datos reutilizados; verificación **OK** |
 | Tareas programadas | Backup L-V 18:30 con `repeat-missed`; GC L-V 19:00 y verify L-V 19:15 |
 | Recuperación tras caída de VirtualBox (*Guru Meditation*) | Al rearrancar, la VM 200 y los CT 140, 101, 112 y 111 se levantaron en orden **sin intervención** |
-| Copia externa 3-2-1 y restauración desde ella | *Pendiente de ejecutar en el laboratorio* (ver prueba 9) |
+| Copia externa 3-2-1 y restauración desde ella | CT 101 copiado al PC en **116 s** (1,8 GB) y restaurado desde esa copia en **79 s** |
 
 ---
 
