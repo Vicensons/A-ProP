@@ -1,0 +1,11 @@
+-- {{ ansible_managed }}
+-- Tabla de prueba de telemetría convertida en hypertable (partición por tiempo)
+CREATE EXTENSION IF NOT EXISTS timescaledb;
+
+CREATE TABLE IF NOT EXISTS lecturas (
+    ts        TIMESTAMPTZ      NOT NULL,
+    sensor_id TEXT             NOT NULL,
+    valor     DOUBLE PRECISION NOT NULL
+);
+
+SELECT create_hypertable('lecturas', by_range('ts'), if_not_exists => TRUE);

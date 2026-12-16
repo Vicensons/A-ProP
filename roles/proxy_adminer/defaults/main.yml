@@ -1,0 +1,8 @@
+---
+# Proyecto Compose "proxy": Nginx publica :80 y reenvía a Adminer (sin puerto propio)
+proxy_adminer_dir: /opt/aprop/proxy
+proxy_adminer_imagen_nginx: nginx:stable-alpine
+proxy_adminer_imagen_adminer: adminer:latest
+proxy_adminer_puerto: 80
+# Servidor que Adminer propone por defecto en el login (el PostgreSQL publicado en el host)
+proxy_adminer_servidor_bd: "{{ ansible_host }}"

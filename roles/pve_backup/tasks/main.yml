@@ -1,0 +1,118 @@
+---
+- name: Comprobar que es un nodo Proxmox VE
+  ansible.builtin.stat:
+    path: /usr/bin/pvesh
+  register: pve_backup_pvesh
+
+- name: Abortar si no hay pvesh
+  ansible.builtin.assert:
+    that: pve_backup_pvesh.stat.exists
+    fail_msg: "{{ inventory_hostname }} no es un nodo Proxmox VE"
+    quiet: true
+
+# --- Almacenamiento --------------------------------------------------------
+- name: Listar almacenamientos
+  ansible.builtin.command: pvesh get /storage --output-format json
+  register: pve_backup_storages
+  changed_when: false
+
+- name: Añadir el almacenamiento {{ pve_backup_storage }}
+  when: pve_backup_storage not in (pve_backup_storages.stdout | from_json | map(attribute='storage'))
+  block:
+    - name: Comprobar la huella del PBS
+      ansible.builtin.assert:
+        that: pve_backup_fingerprint is match('^([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}$')
+        fail_msg: >-
+          Falta la huella del PBS. Ejecuta playbooks/backups.yml completo (el rol pbs la lee)
+          o define vault_pbs_fingerprint en variables/vault.yml.
+        quiet: true
+
+    - name: Crear el almacenamiento PBS
+      ansible.builtin.command:
+        argv:
+          - pvesm
+          - add
+          - pbs
+          - "{{ pve_backup_storage }}"
+          - --server
+          - "{{ pve_backup_servidor }}"
+          - --datastore
+          - "{{ pve_backup_datastore }}"
+          - --username
+          - "{{ pve_backup_usuario }}"
+          - --password
+          - "{{ pve_backup_password }}"
+          - --fingerprint
+          - "{{ pve_backup_fingerprint }}"
+          - --content
+          - backup
+      changed_when: true
+      no_log: true
+
+# --- Tarea de backup -------------------------------------------------------
+- name: Listar tareas de backup
+  ansible.builtin.command: pvesh get /cluster/backup --output-format json
+  register: pve_backup_jobs
+  changed_when: false
+
+- name: Calcular el estado de la tarea {{ pve_backup_job_id }}
+  ansible.builtin.set_fact:
+    pve_backup_job_actual: >-
+      {{ pve_backup_jobs.stdout | from_json
+         | selectattr('id', 'equalto', pve_backup_job_id) | first | default({}) }}
+    pve_backup_job_deseado:
+      schedule: "{{ pve_backup_horario }}"
+      storage: "{{ pve_backup_storage }}"
+      all: "1"
+      exclude: "{{ pve_backup_excluir | join(',') }}"
+      mode: "{{ pve_backup_modo }}"
+      repeat-missed: "{{ '1' if pve_backup_repeat_missed else '0' }}"
+      enabled: "1"
+      prune-backups: "{{ pve_backup_retencion | dictsort | map('join', '=') | join(',') }}"
+
+# pvesh devuelve prune-backups como objeto; se normaliza a "clave=valor,..." para comparar
+- name: Comparar la tarea actual con la deseada
+  ansible.builtin.set_fact:
+    pve_backup_job_diferencias: >-
+      {%- set por_defecto = {'enabled': '1'} -%}
+      {%- set ns = namespace(dif=[]) -%}
+      {%- for clave, valor in pve_backup_job_deseado.items() -%}
+      {%- set actual = pve_backup_job_actual[clave] | default(por_defecto[clave] | default('')) -%}
+      {%- if actual is mapping -%}
+      {%- set actual = actual | dictsort | map('join', '=') | join(',') -%}
+      {%- endif -%}
+      {%- if (actual | string) != (valor | string) -%}
+      {%- set ns.dif = ns.dif + [clave] -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.dif }}
+
+- name: Opciones de la tarea para pvesh
+  ansible.builtin.set_fact:
+    pve_backup_job_args: >-
+      {%- set ns = namespace(args=[]) -%}
+      {%- for clave, valor in pve_backup_job_deseado.items() -%}
+      {%- set ns.args = ns.args + ['--' ~ clave, valor | string] -%}
+      {%- endfor -%}
+      {{ ns.args + ['--comment', 'A-ProP: backup diario a PBS (gestionado por Ansible)'] }}
+
+- name: Crear la tarea de backup {{ pve_backup_job_id }}
+  ansible.builtin.command:
+    argv: "{{ ['pvesh', 'create', '/cluster/backup', '--id', pve_backup_job_id] + pve_backup_job_args }}"
+  when: pve_backup_job_actual | length == 0
+  changed_when: true
+
+- name: Actualizar la tarea de backup {{ pve_backup_job_id }}
+  ansible.builtin.command:
+    argv: "{{ ['pvesh', 'set', '/cluster/backup/' ~ pve_backup_job_id] + pve_backup_job_args }}"
+  when:
+    - pve_backup_job_actual | length > 0
+    - pve_backup_job_diferencias | length > 0
+  changed_when: true
+
+- name: Resultado
+  ansible.builtin.debug:
+    msg: >-
+      {{ pve_backup_job_id }}: {{ 'creada' if pve_backup_job_actual | length == 0
+      else ('actualizada (' ~ pve_backup_job_diferencias | join(', ') ~ ')' if pve_backup_job_diferencias | length > 0
+      else 'sin cambios') }}

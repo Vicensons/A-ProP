@@ -1,0 +1,12 @@
+---
+# prometheus-srv: Prometheus (job aprop-nodes) + Grafana con provisioning.
+# El firewall (nftables) lo pone el rol seguridad con group_vars/monitorizacion.yml.
+- name: Monitorización con Prometheus y Grafana
+  hosts: monitorizacion
+  become: true
+  gather_facts: true
+  roles:
+    - role: node_exporter
+      tags: [node_exporter]
+    - role: monitorizacion
+      tags: [monitorizacion]

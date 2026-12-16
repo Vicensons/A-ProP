@@ -33,12 +33,21 @@ Desplegar, configurar y mantener de forma automatizada, idempotente y segura un 
 ```text
 aprop-infraestructura/
 ├── playbooks/              # Orquestación principal de tareas de despliegue
-│   └── site.yml            # Playbook maestro que ejecuta todos los roles
+│   ├── site.yml            # Playbook maestro que ejecuta todos los roles
+│   ├── servicios.yml       # docker-01
+│   ├── monitorizacion.yml  # prometheus-srv
+│   └── backups.yml         # pbs-01 y pve-edge-01
 ├── ansible.cfg             # Configuración de Ansible (inventario, roles, SSH)
 ├── requirements.yml        # Colecciones de Ansible necesarias
 ├── roles/                  # Módulos reutilizables organizados por función
 │   ├── seguridad/          # Bastionado SSH, usuarios, políticas ENS/RGPD
-│   ├── monitorizacion/     # Despliegue de Prometheus, Node Exporter y métricas PUE
+│   ├── docker/             # Docker CE + compose desde el repositorio oficial
+│   ├── timescaledb/        # PostgreSQL 16 + TimescaleDB en Compose (hypertable de prueba)
+│   ├── proxy_adminer/      # Nginx como proxy inverso de Adminer en Compose
+│   ├── node_exporter/      # prometheus-node-exporter
+│   ├── monitorizacion/     # Prometheus + Grafana (data source y dashboards por provisioning)
+│   ├── pbs/                # Proxmox Backup Server: datastore, usuario y ACL
+│   ├── pve_backup/         # Storage PBS y tarea vzdump en Proxmox VE
 │   ├── servicios_web/      # Configuración de Nginx, TLS y paneles Grafana
 │   └── firewall/           # Reglas de filtrado, segmentación VLAN y WireGuard
 ├── variables/              # Variables globales y secretos cifrados con Ansible Vault
@@ -84,15 +93,32 @@ ansible-playbook -i inventario/inventory.ini playbooks/site.yml --ask-vault-pass
 
 ---
 
-## 6. Despliegue rápido
+## 6. Despliegue rápido (orden de ejecución)
+
+Desde la raíz del repositorio, en el PC o el bastión (red `192.168.56.0/24`):
 
 ```bash
+# 0) Una vez: colecciones y secretos
 ansible-galaxy collection install -r requirements.yml
-ansible-playbook playbooks/site.yml --limit automatizacion,monitorizacion -e ansible_user=root  # primera vez
-ansible-playbook playbooks/site.yml                                                           # siguientes
+cp variables/vault.yml.example variables/vault.yml && nano variables/vault.yml
+ansible-vault encrypt variables/vault.yml
+
+# 1) Contenedores en Proxmox: scp scripts/crear_lxc.sh y tu clave .pub a root@192.168.56.10 y allí
+./crear_lxc.sh -k /root/id_ed25519.pub docker-01 prometheus-srv pbs-01
+
+# 2) Bastionado. Primera vez como root: crea el usuario debian y cierra root
+ansible-playbook playbooks/site.yml --tags seguridad --limit docker,monitorizacion -e ansible_user=root --ask-vault-pass
+
+# 3) Servicios (ya como debian)
+ansible-playbook playbooks/servicios.yml --ask-vault-pass        # docker-01: Docker, TimescaleDB, Nginx+Adminer
+ansible-playbook playbooks/monitorizacion.yml                    # prometheus-srv: Prometheus + Grafana
+ansible-playbook playbooks/backups.yml --ask-vault-pass          # pbs-01 + storage y job en Proxmox VE
 ```
 
-Guía completa: [documentacion/ansible.md](documentacion/ansible.md).
+Todo de una vez (cuando ya existen los CT y el usuario `debian`):
+`ansible-playbook playbooks/site.yml --limit proxmox,docker,monitorizacion,backups --ask-vault-pass`
+
+Guía completa y verificación: [documentacion/ansible.md](documentacion/ansible.md).
 
 ---
 

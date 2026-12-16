@@ -1,0 +1,6 @@
+---
+- name: Reiniciar nginx del proxy
+  community.docker.docker_compose_v2:
+    project_src: "{{ proxy_adminer_dir }}"
+    services: [nginx]
+    state: restarted

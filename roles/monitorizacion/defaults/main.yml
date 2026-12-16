@@ -1,0 +1,23 @@
+---
+# --- Prometheus (paquete de Debian) ---
+monitorizacion_intervalo: 15s
+# Job aprop-nodes: node_exporter de los nodos del stack (IP:9100)
+monitorizacion_targets_nodos:
+  - 192.168.56.30:9100
+# Tiempo que un target debe estar caído para disparar la alerta NodoCaido
+monitorizacion_alerta_caido_para: 2m
+
+# --- Grafana (repositorio apt.grafana.com) ---
+monitorizacion_grafana_repo_url: https://apt.grafana.com
+monitorizacion_grafana_gpg_url: https://apt.grafana.com/gpg.key
+# UID fijo del data source: los dashboards provisionados lo referencian
+monitorizacion_grafana_ds_uid: prometheus
+monitorizacion_grafana_carpeta: A-ProP
+monitorizacion_grafana_dir_dashboards: /var/lib/grafana/dashboards
+# Dashboards de grafana.com. Fija "revision" a un número para que no cambie solo.
+monitorizacion_grafana_dashboards:
+  - id: 1860
+    revision: latest
+    fichero: node-exporter-full.json
+monitorizacion_listas_antiguas:
+  - /etc/apt/sources.list.d/grafana.list

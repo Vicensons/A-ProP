@@ -1,0 +1,97 @@
+---
+- name: Paquetes previos
+  ansible.builtin.apt:
+    name: [ca-certificates, apt-transport-https]
+    state: present
+
+- name: Quitar repositorios de Grafana en formato .list (instalación a mano)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ monitorizacion_listas_antiguas }}"
+
+- name: Directorio de claves de apt
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Clave GPG de Grafana
+  ansible.builtin.get_url:
+    url: "{{ monitorizacion_grafana_gpg_url }}"
+    dest: /etc/apt/keyrings/grafana.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Repositorio de Grafana
+  ansible.builtin.deb822_repository:
+    name: grafana
+    types: deb
+    uris: "{{ monitorizacion_grafana_repo_url }}"
+    suites: stable
+    components: main
+    signed_by: /etc/apt/keyrings/grafana.asc
+
+- name: Instalar Grafana
+  ansible.builtin.apt:
+    name: grafana
+    state: present
+    update_cache: true
+
+- name: Data source Prometheus (provisioning)
+  ansible.builtin.template:
+    src: datasource.yml.j2
+    dest: /etc/grafana/provisioning/datasources/aprop.yml
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Reiniciar grafana
+
+- name: Proveedor de dashboards (provisioning)
+  ansible.builtin.template:
+    src: dashboards.yml.j2
+    dest: /etc/grafana/provisioning/dashboards/aprop.yml
+    owner: root
+    group: grafana
+    mode: "0640"
+  notify: Reiniciar grafana
+
+- name: Directorio de dashboards
+  ansible.builtin.file:
+    path: "{{ monitorizacion_grafana_dir_dashboards }}"
+    state: directory
+    owner: root
+    group: grafana
+    mode: "0755"
+
+# Solo se descarga si el fichero no existe (para actualizar, bórralo o sube la revisión)
+- name: Descargar dashboards de grafana.com
+  ansible.builtin.get_url:
+    url: "https://grafana.com/api/dashboards/{{ item.id }}/revisions/{{ item.revision }}/download"
+    dest: "{{ monitorizacion_grafana_dir_dashboards }}/{{ item.fichero }}"
+    owner: root
+    group: grafana
+    mode: "0644"
+  loop: "{{ monitorizacion_grafana_dashboards }}"
+  loop_control:
+    label: "{{ item.id }} -> {{ item.fichero }}"
+
+# Los JSON de grafana.com piden el data source al importar (${DS_PROMETHEUS});
+# por provisioning no hay asistente, así que se sustituye por el UID fijo.
+- name: Enlazar los dashboards con el data source
+  ansible.builtin.replace:
+    path: "{{ monitorizacion_grafana_dir_dashboards }}/{{ item.fichero }}"
+    regexp: '\$\{DS_PROMETHEUS\}'
+    replace: "{{ monitorizacion_grafana_ds_uid }}"
+  loop: "{{ monitorizacion_grafana_dashboards }}"
+  loop_control:
+    label: "{{ item.fichero }}"
+
+- name: Servicio grafana-server activo y habilitado
+  ansible.builtin.service:
+    name: grafana-server
+    state: started
+    enabled: true

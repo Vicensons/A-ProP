@@ -1,0 +1,13 @@
+---
+# Directorio del proyecto Compose. El nombre del directorio (db) es el nombre
+# del proyecto, así que el volumen se llama db_pgdata y se reutiliza el existente.
+timescaledb_dir: /opt/aprop/db
+timescaledb_imagen: timescale/timescaledb:latest-pg16
+timescaledb_puerto: 5432
+timescaledb_usuario: aprop
+timescaledb_bd: aprop
+# Viene de variables/vault.yml (cifrado). Solo se aplica al crear el volumen:
+# cambiarla después no cambia la contraseña dentro de PostgreSQL.
+timescaledb_password: "{{ vault_db_password }}"
+# Crea la hypertable de prueba lecturas(ts, sensor_id, valor)
+timescaledb_tabla_prueba: true

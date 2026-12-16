@@ -5,3 +5,8 @@
 vault_db_password: "<CONTRASEÑA_POSTGRESQL>"
 vault_grafana_admin_password: "<CONTRASEÑA_ADMIN_GRAFANA>"
 vault_vpn_preshared_key: "<CLAVE_PRECOMPARTIDA_WIREGUARD>"
+# Usuario backup@pbs con el que Proxmox VE sube las copias a PBS
+vault_pbs_backup_password: "<CONTRASEÑA_BACKUP_PBS>"
+# Opcional: solo si ejecutas el rol pve_backup sin el rol pbs en la misma pasada.
+# Se obtiene en pbs-01 con: proxmox-backup-manager cert info | grep Fingerprint
+# vault_pbs_fingerprint: "<AA:BB:...:FF>"

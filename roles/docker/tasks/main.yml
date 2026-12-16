@@ -1,0 +1,51 @@
+---
+# En un LXC sin privilegios Docker necesita nesting=1 y keyctl=1 (ver scripts/crear_lxc.sh).
+- name: Paquetes previos
+  ansible.builtin.apt:
+    name: [ca-certificates, curl, python3-yaml]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Quitar repositorios de Docker en formato .list (instalación a mano)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ docker_listas_antiguas }}"
+
+- name: Directorio de claves de apt
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Clave GPG de Docker
+  ansible.builtin.get_url:
+    url: "{{ docker_gpg_url }}"
+    dest: /etc/apt/keyrings/docker.asc
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Repositorio oficial de Docker
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: "{{ docker_repo_url }}"
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: stable
+    signed_by: /etc/apt/keyrings/docker.asc
+
+- name: Instalar Docker CE y el plugin compose
+  ansible.builtin.apt:
+    name: "{{ docker_paquetes }}"
+    state: present
+    update_cache: true
+
+- name: Servicio docker activo y habilitado
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true

@@ -1,0 +1,134 @@
+---
+- name: Comprobar que el sistema es Debian 13
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Debian'
+      - ansible_facts['distribution_major_version'] == '13'
+      - ansible_facts['architecture'] == 'x86_64'
+    fail_msg: >-
+      PBS 4 necesita Debian 13 amd64 (encontrado: {{ ansible_facts['distribution'] }}
+      {{ ansible_facts['distribution_version'] }} {{ ansible_facts['architecture'] }})
+    quiet: true
+
+- name: Comprobar que hay contraseña para {{ pbs_usuario }}
+  ansible.builtin.assert:
+    that:
+      - pbs_usuario_password is defined
+      - pbs_usuario_password | length >= 12
+      - "'<' not in pbs_usuario_password"
+    fail_msg: "Define vault_pbs_backup_password (mín. 12 caracteres) en variables/vault.yml"
+    quiet: true
+
+# --- Repositorio ---------------------------------------------------------
+- name: Traer el keyring de Proxmox desde el nodo PVE
+  ansible.builtin.fetch:
+    src: "{{ pbs_keyring }}"
+    dest: "{{ playbook_dir }}/../.cache/proxmox-archive-keyring.gpg"
+    flat: true
+  delegate_to: "{{ pbs_host_proxmox }}"
+  run_once: true
+
+- name: Instalar el keyring de Proxmox
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../.cache/proxmox-archive-keyring.gpg"
+    dest: "{{ pbs_keyring }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Repositorio {{ pbs_repo_componente }}
+  ansible.builtin.deb822_repository:
+    name: "{{ pbs_repo_componente }}"
+    types: deb
+    uris: "{{ pbs_repo_url }}"
+    suites: "{{ ansible_facts['distribution_release'] }}"
+    components: "{{ pbs_repo_componente }}"
+    signed_by: "{{ pbs_keyring }}"
+
+# Sin suscripción el repo enterprise da 401 y rompe apt update
+- name: Buscar el repositorio enterprise de PBS
+  ansible.builtin.stat:
+    path: /etc/apt/sources.list.d/pbs-enterprise.sources
+  register: pbs_enterprise
+
+- name: Desactivar el repositorio enterprise de PBS
+  ansible.builtin.lineinfile:
+    path: /etc/apt/sources.list.d/pbs-enterprise.sources
+    regexp: '^Enabled:'
+    line: "Enabled: no"
+  when: pbs_enterprise.stat.exists
+
+- name: Instalar Proxmox Backup Server
+  ansible.builtin.apt:
+    name: proxmox-backup-server
+    state: present
+    update_cache: true
+
+- name: Servicios de PBS activos
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [proxmox-backup, proxmox-backup-proxy]
+
+# --- Datastore -------------------------------------------------------------
+- name: Listar datastores
+  ansible.builtin.command: proxmox-backup-manager datastore list --output-format json
+  register: pbs_datastores
+  changed_when: false
+
+- name: Crear el datastore {{ pbs_datastore }}
+  ansible.builtin.command:
+    argv: [proxmox-backup-manager, datastore, create, "{{ pbs_datastore }}", "{{ pbs_datastore_ruta }}"]
+  when: pbs_datastore not in (pbs_datastores.stdout | from_json | map(attribute='name'))
+  changed_when: true
+
+# --- Usuario y permisos ----------------------------------------------------
+- name: Listar usuarios
+  ansible.builtin.command: proxmox-backup-manager user list --output-format json
+  register: pbs_usuarios
+  changed_when: false
+
+- name: Crear el usuario {{ pbs_usuario }}
+  ansible.builtin.command:
+    argv: [proxmox-backup-manager, user, create, "{{ pbs_usuario }}", --password, "{{ pbs_usuario_password }}"]
+  when: pbs_usuario not in (pbs_usuarios.stdout | from_json | map(attribute='userid'))
+  changed_when: true
+  no_log: true
+
+- name: Listar ACL
+  ansible.builtin.command: proxmox-backup-manager acl list --output-format json
+  register: pbs_acl
+  changed_when: false
+
+- name: Dar permiso sobre el datastore a {{ pbs_usuario }}
+  ansible.builtin.command:
+    argv:
+      - proxmox-backup-manager
+      - acl
+      - update
+      - "/datastore/{{ pbs_datastore }}"
+      - "{{ pbs_usuario_rol }}"
+      - --auth-id
+      - "{{ pbs_usuario }}"
+  when: >-
+    pbs_acl.stdout | from_json
+    | selectattr('path', 'equalto', '/datastore/' ~ pbs_datastore)
+    | selectattr('ugid', 'equalto', pbs_usuario)
+    | selectattr('roleid', 'equalto', pbs_usuario_rol)
+    | list | length == 0
+  changed_when: true
+
+# --- Huella del certificado (la usa el rol pve_backup) -----------------------
+- name: Leer la huella del certificado
+  ansible.builtin.command: proxmox-backup-manager cert info
+  register: pbs_cert
+  changed_when: false
+
+- name: Guardar la huella como fact
+  ansible.builtin.set_fact:
+    pbs_fingerprint: "{{ pbs_cert.stdout | regex_search('([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}') }}"
+
+- name: Mostrar la huella
+  ansible.builtin.debug:
+    msg: "Huella SHA-256 de {{ inventory_hostname }}: {{ pbs_fingerprint }}"

@@ -1,0 +1,6 @@
+---
+- name: Prometheus
+  ansible.builtin.import_tasks: prometheus.yml
+
+- name: Grafana
+  ansible.builtin.import_tasks: grafana.yml

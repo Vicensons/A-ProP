@@ -1,0 +1,23 @@
+---
+# 1) pbs-01: PBS, datastore aprop, usuario backup@pbs. Lee la huella del certificado.
+# 2) pve-edge-01: almacenamiento pbs-aprop y tarea vzdump aprop-diario.
+# Necesita variables/vault.yml (vault_pbs_backup_password).
+- name: Proxmox Backup Server
+  hosts: backups
+  become: true
+  gather_facts: true
+  vars_files:
+    - ../variables/vault.yml
+  roles:
+    - role: pbs
+      tags: [pbs]
+
+- name: Backups programados en Proxmox VE
+  hosts: proxmox
+  become: true
+  gather_facts: false
+  vars_files:
+    - ../variables/vault.yml
+  roles:
+    - role: pve_backup
+      tags: [pve_backup]

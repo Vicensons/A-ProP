@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+services:
+  adminer:
+    image: {{ proxy_adminer_imagen_adminer }}
+    restart: unless-stopped
+    environment:
+      ADMINER_DEFAULT_SERVER: {{ proxy_adminer_servidor_bd }}
+
+  nginx:
+    image: {{ proxy_adminer_imagen_nginx }}
+    restart: unless-stopped
+    depends_on:
+      - adminer
+    ports:
+      - "{{ proxy_adminer_puerto }}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
