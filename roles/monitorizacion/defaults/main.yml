@@ -30,3 +30,17 @@ monitorizacion_grafana_dashboards:
     fichero: postgresql-database.json
 monitorizacion_listas_antiguas:
   - /etc/apt/sources.list.d/grafana.list
+
+# --- Datos IoT: data source TimescaleDB y dashboard "A-ProP IoT" ---
+# false: no se crea el data source ni el dashboard (no hace falta vault.yml)
+monitorizacion_iot_activo: true
+# group_vars/monitorizacion.yml pone la IP de docker-01 (primer host del grupo docker)
+monitorizacion_iot_db_host: 192.168.56.30
+monitorizacion_iot_db_puerto: 5432
+monitorizacion_iot_db_nombre: aprop
+# Usuario de solo lectura (rol grafana_lector en docker-01)
+monitorizacion_iot_db_usuario: grafana_lector
+monitorizacion_iot_db_password: "{{ vault_db_grafana_password }}"
+# UID fijo del data source: el dashboard aprop-iot.json lo referencia
+monitorizacion_iot_ds_uid: aprop-timescaledb
+monitorizacion_iot_dashboard: aprop-iot.json

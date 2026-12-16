@@ -7,8 +7,10 @@ vault_db_password: "<CONTRASEÑA_POSTGRESQL>"
 vault_db_monitor_password: "<CONTRASEÑA_MONITORIZACION_POSTGRESQL>"
 # Usuario de PostgreSQL de la ingesta MQTT (solo INSERT en lecturas), mín. 12 caracteres
 vault_db_ingesta_password: "<CONTRASEÑA_POSTGRESQL_INGESTA>"
+# Usuario grafana_lector (solo SELECT en lecturas) del data source TimescaleDB de Grafana, mín. 12
+vault_db_grafana_password: "<CONTRASEÑA_POSTGRESQL_GRAFANA>"
 # Usuarios del broker MQTT (rol mqtt), mín. 8 caracteres y sin ':'
-#   sensor:  publica en aprop/#
+#   sensor:  publica en aprop/# (sensores reales y simulador de sensores)
 #   ingesta: lee aprop/# (servicio de ingesta y healthcheck del broker)
 vault_mqtt_sensor_password: "<CONTRASEÑA_MQTT_SENSOR>"
 vault_mqtt_ingesta_password: "<CONTRASEÑA_MQTT_INGESTA>"

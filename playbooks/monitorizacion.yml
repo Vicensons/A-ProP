@@ -4,10 +4,13 @@
 #    y tabla nftables propia en los hosts sin el firewall del rol seguridad.
 # 2) prometheus-srv: Prometheus (jobs aprop-nodes y aprop-postgres) + Grafana.
 # 3) postgres_exporter (:9187) en docker-01 con un usuario de solo lectura.
+# 4) Datos IoT en Grafana: usuario grafana_lector (solo SELECT en lecturas) en
+#    docker-01, data source TimescaleDB y dashboard "A-ProP IoT" en prometheus-srv.
+#    El 5432 de docker-01 solo se abre a prometheus-srv (rol firewall_exporters).
 # Prometheus va antes que postgres_exporter: si un play falla en todos sus
 # hosts, Ansible para la ejecución, y así un fallo de la base de datos no deja
 # Prometheus sin los targets nuevos.
-# Necesita variables/vault.yml (vault_db_monitor_password).
+# Necesita variables/vault.yml (vault_db_monitor_password, vault_db_grafana_password).
 - name: Node exporter en todos los nodos
   hosts: node_exporter
   become: true
@@ -19,10 +22,23 @@
       tags: [firewall_exporters]
       when: firewall_exporters_activo | default(false) | bool
 
+# Antes que Grafana: el data source entra con este usuario
+- name: Usuario de solo lectura de Grafana en TimescaleDB
+  hosts: docker
+  become: true
+  gather_facts: false
+  vars_files:
+    - ../variables/vault.yml
+  roles:
+    - role: grafana_lector
+      tags: [grafana_lector]
+
 - name: Prometheus y Grafana
   hosts: monitorizacion
   become: true
   gather_facts: true
+  vars_files:
+    - ../variables/vault.yml
   roles:
     - role: monitorizacion
       tags: [monitorizacion]

@@ -7,3 +7,12 @@ seguridad_firewall_activo: false
 # filtra los puertos de los exporters (no toca las reglas de Docker).
 firewall_exporters_activo: true
 firewall_exporters_puertos: [9100, 9187]
+
+# TimescaleDB (5432, publicado por Docker) solo desde Grafana (prometheus-srv).
+# Los contenedores de docker-01 (ingesta, Adminer) siguen entrando. Para
+# administrar desde otro equipo, añade su IP a firewall_exporters_docker_origenes.
+firewall_exporters_docker_puertos: [5432]
+firewall_exporters_docker_origenes: [192.168.56.12]
+
+# Simulador de sensores (rol simulador): true lo arranca, false lo para
+simulador_activo: true

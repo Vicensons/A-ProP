@@ -1,0 +1,22 @@
+---
+# Proyecto Compose "simulador": publica lecturas de sensores ficticios en el broker
+# para demostrar la cadena MQTT -> ingesta -> TimescaleDB -> Grafana.
+# true: se construye y arranca; false: se para y se borra el contenedor (los datos quedan).
+# inventario/group_vars/docker.yml lo activa en docker-01. Para pararlo:
+#   ansible-playbook playbooks/servicios.yml --tags simulador -e simulador_activo=false --ask-vault-pass
+simulador_activo: false
+simulador_dir: /opt/aprop/simulador
+
+# Sensores (sensor_id entero) y segundos entre rondas. Cada ronda publica
+# temperatura, humedad y consumo de cada sensor: 3 sensores x 3 magnitudes / 5 s = 108 mensajes/min.
+simulador_sensores: [101, 102, 103]
+simulador_intervalo: 5
+
+# Broker (rol mqtt): IP del host, el 1883 está publicado. Usuario sensor (solo publica en aprop/#).
+simulador_mqtt_host: "{{ ansible_host }}"
+simulador_mqtt_puerto: 1883
+simulador_mqtt_usuario: sensor
+simulador_mqtt_password: "{{ vault_mqtt_sensor_password }}"
+simulador_mqtt_client_id: aprop-simulador
+
+simulador_log_level: INFO

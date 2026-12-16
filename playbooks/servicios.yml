@@ -1,7 +1,7 @@
 ---
 # docker-01: Docker CE, TimescaleDB (/opt/aprop/db), Nginx + Adminer (/opt/aprop/proxy),
-# broker MQTT (/opt/aprop/mqtt), ingesta MQTT -> TimescaleDB (/opt/aprop/ingesta)
-# y node_exporter. Necesita variables/vault.yml (vault_db_password, vault_mqtt_*,
+# broker MQTT (/opt/aprop/mqtt), ingesta MQTT -> TimescaleDB (/opt/aprop/ingesta),
+# simulador de sensores (/opt/aprop/simulador, si simulador_activo) y node_exporter. Necesita variables/vault.yml (vault_db_password, vault_mqtt_*,
 # vault_db_ingesta_password).
 - name: Stack de servicios en Docker
   hosts: docker
@@ -23,3 +23,6 @@
     # Después de timescaledb (tabla lecturas) y mqtt (usuario ingesta en el broker)
     - role: ingesta
       tags: [ingesta]
+    # Después de ingesta: lo que publica se guarda en lecturas
+    - role: simulador
+      tags: [simulador]

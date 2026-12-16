@@ -14,3 +14,7 @@ variables/vault.yml
 
 # Ficheros que Ansible trae del nodo Proxmox (keyring de PBS)
 .cache/
+
+# Caché de Python
+__pycache__/
+*.pyc
