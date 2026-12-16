@@ -140,8 +140,8 @@ Notas:
 
 ```bash
 # docker-01
-ssh debian@192.168.56.30 'sudo docker compose -f /opt/aprop/db/compose.yml ps'          # db (healthy)
-ssh debian@192.168.56.30 "sudo docker compose -f /opt/aprop/db/compose.yml exec -T db psql -U aprop -d aprop -c \"SELECT hypertable_name FROM timescaledb_information.hypertables\""   # lecturas
+ssh debian@192.168.56.30 'sudo docker compose -f /opt/aprop/db/compose.yaml ps'          # db (healthy)
+ssh debian@192.168.56.30 "sudo docker compose -f /opt/aprop/db/compose.yaml exec -T db psql -U aprop -d aprop -c \"SELECT hypertable_name FROM timescaledb_information.hypertables\""   # lecturas
 curl -sI http://192.168.56.30/ | head -1                                                # HTTP/1.1 200 OK (Adminer)
 curl -s http://192.168.56.30:9100/metrics | grep -m1 node_uname_info
 
