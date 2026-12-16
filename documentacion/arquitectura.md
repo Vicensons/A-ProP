@@ -13,7 +13,7 @@ Documento de referencia de la infraestructura *Edge* de A ProP. Recoge la red de
 | Red base | Puentes `vmbr0` / `vmbr1` / `vmbr2` + NAT MASQUERADE | Desplegado |
 | Segmentación | Puentes `vmbr3` (DMZ) y `vmbr4` (datos) detrás de OPNsense | Pendiente |
 | Firewall perimetral | OPNsense (KVM) | Pendiente |
-| Ingesta IoT | Broker MQTT (Mosquitto) | Pendiente |
+| Ingesta IoT | Broker MQTT (Mosquitto) + servicio de ingesta → TimescaleDB | Desplegado en `docker-01` (laboratorio, [ingesta_mqtt.md](ingesta_mqtt.md)) |
 | Base de datos | PostgreSQL 16 + TimescaleDB | Pendiente |
 | Web | Nginx (proxy inverso, TLS 1.2/1.3) → Grafana | Pendiente |
 | Monitorización | Prometheus + node_exporter + Grafana | Pendiente |

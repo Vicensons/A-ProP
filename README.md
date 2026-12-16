@@ -44,6 +44,8 @@ aprop-infraestructura/
 │   ├── docker/             # Docker CE + compose desde el repositorio oficial
 │   ├── timescaledb/        # PostgreSQL 16 + TimescaleDB en Compose (hypertable de prueba)
 │   ├── proxy_adminer/      # Nginx como proxy inverso de Adminer en Compose
+│   ├── mqtt/               # Broker Mosquitto 2 en Compose: usuarios del Vault, ACL y healthcheck
+│   ├── ingesta/            # Ingesta MQTT -> TimescaleDB (servicio Python en Compose)
 │   ├── node_exporter/      # prometheus-node-exporter
 │   ├── postgres_exporter/  # postgres_exporter con usuario de solo lectura (pg_monitor)
 │   ├── firewall_exporters/ # Tabla nftables que abre los exporters solo a Prometheus
@@ -63,6 +65,7 @@ aprop-infraestructura/
 │   ├── arquitectura.md     # Arquitectura de sistemas y red desplegada
 │   ├── ansible.md          # Uso de Ansible y del script de LXC paso a paso
 │   ├── evidencias.md       # Qué se ha hecho en cada issue y cómo demostrarlo
+│   ├── ingesta_mqtt.md     # Formato MQTT, despliegue y pruebas de la ingesta IoT
 │   └── flujo_git.md        # Flujo de trabajo en Git y GitHub
 └── README.md               # Documentación principal del repositorio
 ```
@@ -112,7 +115,7 @@ ansible-vault encrypt variables/vault.yml
 ansible-playbook playbooks/site.yml --tags seguridad --limit docker,monitorizacion -e ansible_user=root --ask-vault-pass
 
 # 3) Servicios (ya como debian)
-ansible-playbook playbooks/servicios.yml --ask-vault-pass        # docker-01: Docker, TimescaleDB, Nginx+Adminer
+ansible-playbook playbooks/servicios.yml --ask-vault-pass        # docker-01: Docker, TimescaleDB, Nginx+Adminer, MQTT e ingesta
 ansible-playbook playbooks/monitorizacion.yml --ask-vault-pass  # exporters en todos los nodos + Prometheus + Grafana
 ansible-playbook playbooks/backups.yml --ask-vault-pass          # pbs-01 + storage y job en Proxmox VE
 ```
@@ -143,8 +146,47 @@ Guía completa y verificación: [documentacion/ansible.md](documentacion/ansible
 
 ---
 
-## 7. Documentación
+## 7. Ingesta IoT por MQTT
+
+Los sensores publican en Mosquitto (`192.168.56.30:1883`) y el servicio de ingesta guarda cada lectura en la hypertable `lecturas` de TimescaleDB. Detalle completo, pruebas y problemas habituales en [documentacion/ingesta_mqtt.md](documentacion/ingesta_mqtt.md).
+
+**Formato:** topic `aprop/<sensor_id>/<magnitud>` (p. ej. `aprop/7/temperatura`), payload `23.5` o `{"valor": 23.5, "ts": "2026-12-16T17:00:00+01:00"}` (`ts` opcional: ISO 8601 o *epoch* en s/ms), QoS 1.
+
+**Usuarios:** `sensor` solo publica en `aprop/#`; `ingesta` solo lee `aprop/#`; anónimos no entran. En PostgreSQL, el usuario `ingesta` solo puede hacer `INSERT` en `lecturas`.
+
+Orden de ejecución, en la shell de Proxmox (`root`, `/root/A-ProP`):
+
+```bash
+# 1) Código actualizado
+cd /root/A-ProP && git checkout main && git pull
+
+# 2) Tres secretos nuevos en el Vault (ver variables/vault.yml.example)
+openssl rand -base64 18                     # genera una contraseña; repite para cada una
+ansible-vault edit variables/vault.yml
+#   vault_mqtt_sensor_password: "..."       # mín. 8
+#   vault_mqtt_ingesta_password: "..."      # mín. 8
+#   vault_db_ingesta_password: "..."        # mín. 12
+
+# 3) Desplegar broker + ingesta (adopta el Mosquitto hecho a mano en /opt/aprop/mqtt)
+ansible-playbook playbooks/servicios.yml --tags mqtt,ingesta --ask-vault-pass
+
+# 4) Idempotencia: la segunda vez, changed=0
+ansible-playbook playbooks/servicios.yml --tags mqtt,ingesta --ask-vault-pass
+
+# 5) Prueba de extremo a extremo
+read -rsp 'Contraseña MQTT sensor: ' SENSOR; echo
+pct exec 101 -- docker compose -f /opt/aprop/mqtt/compose.yaml exec -T mosquitto \
+  mosquitto_pub -h 127.0.0.1 -u sensor -P "$SENSOR" -q 1 -t aprop/7/temperatura -m 23.5
+pct exec 101 -- docker compose -f /opt/aprop/db/compose.yaml exec -T db \
+  psql -U aprop -d aprop -c "SELECT ts, sensor_id, magnitud, valor FROM lecturas ORDER BY ts DESC LIMIT 5;"
+#  ... |         7 | temperatura | 23.5
+```
+
+---
+
+## 8. Documentación
 * [Arquitectura de sistemas y red](documentacion/arquitectura.md)
 * [Automatización con Ansible y Bash](documentacion/ansible.md)
 * [Flujo de trabajo en Git y GitHub](documentacion/flujo_git.md)
+* [Ingesta IoT por MQTT](documentacion/ingesta_mqtt.md)
 * [Evidencias por issue](documentacion/evidencias.md)

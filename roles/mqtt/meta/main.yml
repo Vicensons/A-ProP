@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  role_name: mqtt
+  namespace: aprop
+  author: Vicente Ortiz Lluch
+  description: Broker MQTT Mosquitto 2 en Docker Compose con usuarios, ACL y healthcheck
+  license: MIT
+  min_ansible_version: "2.15"
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+dependencies: []

@@ -1,0 +1,155 @@
+---
+- name: Comprobar las contraseñas MQTT
+  ansible.builtin.assert:
+    that:
+      - item.password is defined
+      - item.password | length >= 8
+      - "'<' not in item.password"
+      - "':' not in item.password"
+    fail_msg: "Define la contraseña del usuario MQTT {{ item.nombre }} (mín. 8 caracteres, sin ':') en variables/vault.yml"
+    quiet: true
+  loop: "{{ mqtt_usuarios }}"
+  loop_control:
+    label: "{{ item.nombre }}"
+  no_log: true
+
+- name: Directorio del proyecto
+  ansible.builtin.file:
+    path: "{{ mqtt_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+# Las monta el contenedor; su entrypoint las deja en 1883:1883 al arrancar
+- name: Directorios config, data y log
+  ansible.builtin.file:
+    path: "{{ mqtt_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ mqtt_uid }}"
+    group: "{{ mqtt_uid }}"
+    mode: "0750"
+  loop: [config, data, log]
+
+- name: Fichero .env del healthcheck
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ mqtt_dir }}/.env"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Configuración de Mosquitto
+  ansible.builtin.template:
+    src: mosquitto.conf.j2
+    dest: "{{ mqtt_dir }}/config/mosquitto.conf"
+    owner: "{{ mqtt_uid }}"
+    group: "{{ mqtt_uid }}"
+    mode: "0644"
+  register: mqtt_conf
+
+- name: ACL por usuario
+  ansible.builtin.template:
+    src: acl.j2
+    dest: "{{ mqtt_dir }}/config/acl"
+    owner: "{{ mqtt_uid }}"
+    group: "{{ mqtt_uid }}"
+    mode: "0600"
+  register: mqtt_acl
+
+# --- Fichero de contraseñas ---
+# mosquitto_passwd guarda hashes con sal: cada vez que se genera, el fichero
+# cambia. Para que el rol sea idempotente se guarda aparte (fuera de los
+# volúmenes, solo root) la huella SHA-256 de los usuarios y contraseñas del
+# Vault, y el fichero solo se regenera cuando esa huella cambia.
+- name: Huella de las credenciales MQTT del Vault
+  ansible.builtin.set_fact:
+    mqtt_huella: >-
+      {{ (mqtt_usuarios | map(attribute='nombre') | join(',') ~ '|'
+          ~ mqtt_usuarios | map(attribute='password') | join('|')) | hash('sha256') }}
+  no_log: true
+
+- name: Leer la huella aplicada
+  ansible.builtin.slurp:
+    src: "{{ mqtt_dir }}/.passwd.sha256"
+  register: mqtt_huella_actual
+  failed_when: false
+  check_mode: false
+
+- name: Comprobar el fichero de contraseñas
+  ansible.builtin.stat:
+    path: "{{ mqtt_dir }}/config/passwd"
+  register: mqtt_passwd_stat
+
+- name: Regenerar el fichero de contraseñas
+  when: >-
+    not mqtt_passwd_stat.stat.exists
+    or (mqtt_huella_actual.content | default('') | b64decode | trim) != mqtt_huella
+  block:
+    # Texto plano solo durante unos segundos: el siguiente paso lo convierte en hashes
+    - name: Escribir usuarios y contraseñas en texto plano
+      ansible.builtin.copy:
+        content: |
+          {% for u in mqtt_usuarios %}
+          {{ u.nombre }}:{{ u.password }}
+          {% endfor %}
+        dest: "{{ mqtt_dir }}/config/passwd"
+        owner: "{{ mqtt_uid }}"
+        group: "{{ mqtt_uid }}"
+        mode: "0600"
+      no_log: true
+
+    - name: Convertir las contraseñas en hashes (mosquitto_passwd -U)
+      ansible.builtin.command:
+        cmd: >-
+          docker run --rm --user {{ mqtt_uid }}:{{ mqtt_uid }}
+          --entrypoint mosquitto_passwd
+          -v {{ mqtt_dir }}/config:/mosquitto/config
+          {{ mqtt_imagen }} -U /mosquitto/config/passwd
+      changed_when: true
+      register: mqtt_passwd_generado
+
+    - name: Guardar la huella aplicada
+      ansible.builtin.copy:
+        content: "{{ mqtt_huella }}\n"
+        dest: "{{ mqtt_dir }}/.passwd.sha256"
+        owner: root
+        group: root
+        mode: "0600"
+
+# --- Servicio ---
+- name: Quitar otros ficheros Compose del directorio
+  ansible.builtin.file:
+    path: "{{ mqtt_dir }}/{{ item }}"
+    state: absent
+  loop: [compose.yml, docker-compose.yaml, docker-compose.yml]
+
+- name: Fichero compose.yaml
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ mqtt_dir }}/compose.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+
+# Compose detecta los cambios de compose.yaml y .env, pero no los de los
+# ficheros montados (mosquitto.conf, acl, passwd): si cambian, se recrea.
+- name: Levantar Mosquitto
+  community.docker.docker_compose_v2:
+    project_src: "{{ mqtt_dir }}"
+    state: present
+    pull: missing
+    remove_orphans: true
+    recreate: "{{ 'always' if (mqtt_conf is changed or mqtt_acl is changed or mqtt_passwd_generado is changed) else 'auto' }}"
+    wait: true
+    wait_timeout: 120
+
+- name: Rotación del log de Mosquitto
+  ansible.builtin.template:
+    src: logrotate.j2
+    dest: /etc/logrotate.d/aprop-mosquitto
+    owner: root
+    group: root
+    mode: "0644"
+  when: mqtt_logrotate | bool

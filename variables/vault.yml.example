@@ -5,6 +5,13 @@
 vault_db_password: "<CONTRASEÑA_POSTGRESQL>"
 # Usuario aprop_monitor (solo lectura, pg_monitor) con el que lee postgres_exporter
 vault_db_monitor_password: "<CONTRASEÑA_MONITORIZACION_POSTGRESQL>"
+# Usuario de PostgreSQL de la ingesta MQTT (solo INSERT en lecturas), mín. 12 caracteres
+vault_db_ingesta_password: "<CONTRASEÑA_POSTGRESQL_INGESTA>"
+# Usuarios del broker MQTT (rol mqtt), mín. 8 caracteres y sin ':'
+#   sensor:  publica en aprop/#
+#   ingesta: lee aprop/# (servicio de ingesta y healthcheck del broker)
+vault_mqtt_sensor_password: "<CONTRASEÑA_MQTT_SENSOR>"
+vault_mqtt_ingesta_password: "<CONTRASEÑA_MQTT_INGESTA>"
 vault_grafana_admin_password: "<CONTRASEÑA_ADMIN_GRAFANA>"
 vault_vpn_preshared_key: "<CLAVE_PRECOMPARTIDA_WIREGUARD>"
 # Usuario backup@pbs con el que Proxmox VE sube las copias a PBS

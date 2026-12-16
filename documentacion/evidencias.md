@@ -53,3 +53,22 @@ ssh root@192.168.56.11                                              # Permission
 ssh debian@192.168.56.11 'sudo nft list chain inet filter input'    # policy drop + "SSH desde gestion"
 ```
 > 📸 Captura: …
+
+---
+
+## Issue #13 — Ingesta IoT: broker MQTT (Mosquitto)
+
+**Qué se ha hecho:** en `docker-01` funciona un broker **Mosquitto 2** (`/opt/aprop/mqtt`, puerto 1883) que solo acepta usuarios con contraseña: `sensor` puede publicar en `aprop/#` y `ingesta` solo puede leer. Un servicio de **ingesta** (`/opt/aprop/ingesta`, Python) se suscribe a `aprop/+/+` y guarda cada mensaje en la hypertable `lecturas` de TimescaleDB con un usuario de PostgreSQL que solo puede insertar. El formato es `aprop/<sensor_id>/<magnitud>` con un número o un JSON `{"valor", "ts"}`. Lo despliegan los roles `mqtt` e `ingesta` de Ansible, que adoptan la instalación hecha a mano; las contraseñas están cifradas con Ansible Vault y los contenedores tienen healthcheck y reinicio automático. Si la ingesta o la base de datos se paran, el broker guarda los mensajes (QoS 1, sesión persistente) y no se pierden lecturas. Guía completa en [ingesta_mqtt.md](ingesta_mqtt.md).
+
+**Cómo demostrarlo:**
+```bash
+pct exec 101 -- docker ps --format '{{.Names}} {{.Status}}'          # mqtt-mosquitto-1 / ingesta-ingesta-1 Up (healthy)
+mqtt() { pct exec 101 -- docker compose -f /opt/aprop/mqtt/compose.yaml exec -T mosquitto "$@"; }
+mqtt mosquitto_pub -h 127.0.0.1 -t aprop/7/temperatura -m 1          # Connection Refused: not authorised (anónimo)
+read -rsp 'Contraseña MQTT sensor: ' SENSOR; echo
+mqtt mosquitto_pub -h 127.0.0.1 -u sensor -P "$SENSOR" -q 1 -t aprop/7/temperatura -m 23.5
+pct exec 101 -- docker compose -f /opt/aprop/db/compose.yaml exec -T db \
+  psql -U aprop -d aprop -c "SELECT ts, sensor_id, magnitud, valor FROM lecturas ORDER BY ts DESC LIMIT 5;"   # 7 | temperatura | 23.5
+```
+> 📸 Captura: …
+

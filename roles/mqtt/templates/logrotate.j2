@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+{{ mqtt_dir }}/log/mosquitto.log {
+    weekly
+    rotate 4
+    compress
+    delaycompress
+    missingok
+    notifempty
+    # mosquitto mantiene el fichero abierto: se trunca en lugar de moverlo
+    copytruncate
+}

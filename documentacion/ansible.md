@@ -7,7 +7,7 @@ Guía de uso del playbook `playbooks/site.yml`, del rol `seguridad` y del script
 | Fichero | Para qué sirve |
 |---------|----------------|
 | `ansible.cfg` | Configuración de Ansible: inventario, ruta de roles, SSH con `accept-new` y *pipelining* |
-| `requirements.yml` | Colecciones necesarias (`ansible.posix`, `community.general`) |
+| `requirements.yml` | Colecciones necesarias (`ansible.posix`, `community.general`, `community.docker`) |
 | `inventario/inventory.ini` | Hosts y grupos por zona (gestión, DMZ, datos) |
 | `inventario/group_vars/all.yml` | Variables comunes: redes, usuario admin, clave SSH, zona horaria |
 | `inventario/group_vars/<grupo>.yml` | Puertos que abre el firewall de cada grupo |
@@ -125,14 +125,14 @@ Reproduce con Ansible lo que se montó a mano en el laboratorio.
 
 | Playbook | Hosts | Roles | Qué deja funcionando |
 |----------|-------|-------|----------------------|
-| `servicios.yml` | `docker` (CT 101, `.30`) | `docker`, `node_exporter`, `timescaledb`, `proxy_adminer` | Docker CE + compose (repo oficial); `/opt/aprop/db` con `timescale/timescaledb:latest-pg16` en `:5432` y la hypertable `lecturas`; `/opt/aprop/proxy` con Nginx en `:80` delante de Adminer; node_exporter en `:9100` |
+| `servicios.yml` | `docker` (CT 101, `.30`) | `docker`, `node_exporter`, `timescaledb`, `proxy_adminer`, `mqtt`, `ingesta` | Docker CE + compose (repo oficial); `/opt/aprop/db` con `timescale/timescaledb:latest-pg16` en `:5432` y la hypertable `lecturas`; `/opt/aprop/proxy` con Nginx en `:80` delante de Adminer; `/opt/aprop/mqtt` con Mosquitto en `:1883` (usuarios y ACL); `/opt/aprop/ingesta` con el servicio MQTT → `lecturas` ([ingesta_mqtt.md](ingesta_mqtt.md)); node_exporter en `:9100` |
 | `monitorizacion.yml` | `node_exporter`, `postgres_exporter` y `monitorizacion` (CT 112, `.12`) | `node_exporter`, `firewall_exporters`, `postgres_exporter`, `monitorizacion` | Exporters en todos los nodos (apartado 9); Prometheus con los jobs `aprop-nodes` y `aprop-postgres` y las alertas `NodoCaido` y `PostgreSQLCaido`; Grafana (apt.grafana.com) en `:3000` con data source y dashboards 1860 y 9628 por *provisioning* |
 | `backups.yml` | `backups` (CT 140, `.40`) y `proxmox` | `pbs`, `pve_backup` | PBS desde `pbs-no-subscription`, datastore `aprop`, usuario `backup@pbs` con `DatastoreBackup`; en PVE el storage `pbs-aprop` y la tarea `aprop-diario` (L-V 18:30, todo menos el 140, snapshot, 7 diarias + 4 semanales) |
 
 Notas:
 
 - **Firewall.** En `prometheus-srv` lo pone el rol `seguridad` (22 y 9100 desde `.12`, 9090 y 3000 desde gestión). En `docker-01` se desactiva (`group_vars/docker.yml`) porque el `flush ruleset` borraría las reglas de Docker.
-- **Secretos.** `vault_db_password` y `vault_pbs_backup_password` en `variables/vault.yml`. La huella del certificado de PBS no se guarda: el rol `pbs` la lee y el rol `pve_backup` la usa en la misma ejecución.
+- **Secretos.** `vault_db_password`, `vault_db_ingesta_password`, `vault_mqtt_sensor_password`, `vault_mqtt_ingesta_password` y `vault_pbs_backup_password` en `variables/vault.yml`. La huella del certificado de PBS no se guarda: el rol `pbs` la lee y el rol `pve_backup` la usa en la misma ejecución.
 - **Contraseña de PostgreSQL.** Solo se aplica al crear el volumen `db_pgdata`. Cambiarla en el Vault no la cambia en la base de datos: `docker compose exec db psql -U aprop -c "\password aprop"`.
 - **Dashboard importado a mano.** El 1860 provisionado tiene el mismo UID que el importado desde la web: borra el importado antes de ejecutar `monitorizacion.yml`.
 - **Plantillas.** `crear_lxc.sh` elige solo plantillas `amd64` (`pveam available` también lista `arm64`).
@@ -146,6 +146,8 @@ ssh debian@192.168.56.30 'sudo docker compose -f /opt/aprop/db/compose.yaml ps' 
 ssh debian@192.168.56.30 "sudo docker compose -f /opt/aprop/db/compose.yaml exec -T db psql -U aprop -d aprop -c \"SELECT hypertable_name FROM timescaledb_information.hypertables\""   # lecturas
 curl -sI http://192.168.56.30/ | head -1                                                # HTTP/1.1 200 OK (Adminer)
 curl -s http://192.168.56.30:9100/metrics | grep -m1 node_uname_info
+ssh debian@192.168.56.30 'sudo docker ps --format "{{.Names}} {{.Status}}"'           # mqtt-mosquitto-1 e ingesta-ingesta-1 (healthy)
+# Pruebas completas de MQTT e ingesta: ingesta_mqtt.md, apartado 5
 
 # prometheus-srv
 curl -s http://192.168.56.12:9090/api/v1/targets | grep -o '"health":"[a-z]*"' | sort | uniq -c   # todos "up"

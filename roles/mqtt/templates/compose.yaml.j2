@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+services:
+  mosquitto:
+    image: {{ mqtt_imagen }}
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "{{ mqtt_puerto }}:1883"
+    volumes:
+      - ./config:/mosquitto/config
+      - ./data:/mosquitto/data
+      - ./log:/mosquitto/log
+    healthcheck:
+      # Conecta con usuario y contraseña y lee un mensaje retenido de $SYS:
+      # comprueba listener, autenticación y ACL, no solo que el proceso exista.
+      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 1883 -u \"$$MQTT_SALUD_USUARIO\" -P \"$$MQTT_SALUD_PASSWORD\" -t '$$SYS/broker/uptime' -C 1 -W 5 >/dev/null"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

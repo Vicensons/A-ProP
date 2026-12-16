@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+services:
+  ingesta:
+    build: ./app
+    # La etiqueta es la huella del código: si cambia, Compose construye la imagen nueva
+    image: aprop/ingesta:{{ ingesta_version }}
+    restart: unless-stopped
+    env_file: .env
+    healthcheck:
+      # El servicio marca /tmp/salud cada 15 s si broker y PostgreSQL responden
+      test: ["CMD", "python", "/app/ingesta.py", "--salud"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
