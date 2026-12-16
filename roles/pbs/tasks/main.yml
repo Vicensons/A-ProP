@@ -87,6 +87,56 @@
   when: pbs_datastore not in (pbs_datastores.stdout | from_json | map(attribute='name'))
   changed_when: true
 
+- name: Leer la configuración del datastore {{ pbs_datastore }}
+  ansible.builtin.command:
+    argv: [proxmox-backup-manager, datastore, show, "{{ pbs_datastore }}", --output-format, json]
+  register: pbs_datastore_cfg
+  changed_when: false
+  check_mode: false
+
+- name: Programar el GC del datastore
+  ansible.builtin.command:
+    argv: [proxmox-backup-manager, datastore, update, "{{ pbs_datastore }}", --gc-schedule, "{{ pbs_gc_horario }}"]
+  when: (pbs_datastore_cfg.stdout | from_json).get('gc-schedule', '') != pbs_gc_horario
+  changed_when: true
+
+# --- Tarea de verificación ---------------------------------------------------
+- name: Listar tareas de verificación
+  ansible.builtin.command: proxmox-backup-manager verify-job list --output-format json
+  register: pbs_verify_jobs
+  changed_when: false
+  check_mode: false
+
+- name: Calcular el estado de la tarea {{ pbs_verify_job_id }}
+  ansible.builtin.set_fact:
+    pbs_verify_actual: >-
+      {{ pbs_verify_jobs.stdout | from_json
+         | selectattr('id', 'equalto', pbs_verify_job_id) | first | default({}) }}
+    pbs_verify_args:
+      - --schedule
+      - "{{ pbs_verify_horario }}"
+      - --ignore-verified
+      - "{{ pbs_verify_ignorar_verificados | bool | string | lower }}"
+      - --outdated-after
+      - "{{ pbs_verify_caducidad_dias | string }}"
+
+- name: Crear la tarea de verificación {{ pbs_verify_job_id }}
+  ansible.builtin.command:
+    argv: "{{ ['proxmox-backup-manager', 'verify-job', 'create', pbs_verify_job_id, '--store', pbs_datastore] + pbs_verify_args }}"
+  when: pbs_verify_actual | length == 0
+  changed_when: true
+
+- name: Actualizar la tarea de verificación {{ pbs_verify_job_id }}
+  ansible.builtin.command:
+    argv: "{{ ['proxmox-backup-manager', 'verify-job', 'update', pbs_verify_job_id] + pbs_verify_args }}"
+  when:
+    - pbs_verify_actual | length > 0
+    - >-
+      pbs_verify_actual.get('schedule', '') != pbs_verify_horario
+      or (pbs_verify_actual.get('ignore-verified', false) | bool) != (pbs_verify_ignorar_verificados | bool)
+      or (pbs_verify_actual.get('outdated-after', 0) | int) != (pbs_verify_caducidad_dias | int)
+  changed_when: true
+
 # --- Usuario y permisos ----------------------------------------------------
 - name: Listar usuarios
   ansible.builtin.command: proxmox-backup-manager user list --output-format json

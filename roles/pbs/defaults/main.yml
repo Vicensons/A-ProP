@@ -13,3 +13,13 @@ pbs_datastore_ruta: /mnt/datastore/aprop
 pbs_usuario: backup@pbs
 pbs_usuario_password: "{{ vault_pbs_backup_password }}"
 pbs_usuario_rol: DatastoreBackup
+
+# Recolector de basura (GC) del datastore: libera los chunks que ya no usa ningún backup
+pbs_gc_horario: "mon..fri 19:00"
+
+# Verificación periódica de los backups del datastore
+pbs_verify_job_id: verificar-aprop
+pbs_verify_horario: "mon..fri 19:15"
+# No vuelve a verificar un snapshot ya verificado hasta pasados N días
+pbs_verify_ignorar_verificados: true
+pbs_verify_caducidad_dias: 7
