@@ -10,8 +10,8 @@ Documento de referencia de la infraestructura *Edge* de A ProP. Recoge la red de
 |------|------------|--------|
 | Hipervisor | Proxmox VE 9.3.1 (nodo `pve-edge-01`) sobre Debian 13 Trixie, virtualizado en VirtualBox | Desplegado |
 | Invitados | Contenedores LXC (Debian 12; PBS en Debian 13) y VM KVM de OPNsense | CT 101, 111, 112, 140 y VM 200 desplegados |
-| Red base | Puentes `vmbr0` / `vmbr1` / `vmbr2` + NAT MASQUERADE | Desplegado |
-| Segmentación | Puentes `vmbr3` (servicios, salida de los CT por OPNsense) y `vmbr4` (datos) detrás de OPNsense | `vmbr3` desplegado; `vmbr4` pendiente |
+| Red base | Puentes `vmbr0` (WAN) y `vmbr1` (gestión) | Desplegado |
+| Segmentación | Puente `vmbr3` (servicios) detrás de OPNsense, con NAT hacia la WAN | Desplegado |
 | Firewall perimetral | OPNsense (VM 200): gateway y NAT de `vmbr3`, arranca la primera | Desplegado |
 | Ingesta IoT | Broker MQTT (Mosquitto) + servicio de ingesta → TimescaleDB | Desplegado en `docker-01` (laboratorio, [ingesta_mqtt.md](ingesta_mqtt.md)) |
 | Base de datos | PostgreSQL 16 + TimescaleDB | Desplegado en `docker-01` (Docker Compose) |
@@ -26,56 +26,47 @@ El estado final verificado y las pruebas están en el [README](../README.md#4-ar
 
 ## 2. Segmentos de red del laboratorio
 
+El laboratorio usa **tres puentes**. No hay red de tránsito ni zona de datos aparte: TimescaleDB y MQTT corren en `docker-01`.
+
 | Puente | Red | Puerto físico | Zona | Puerta de enlace de la zona |
 |--------|-----|---------------|------|-----------------------------|
-| `vmbr0` | `10.112.206.0/26` (Proxmox `.31`) | `nic0` | Salida a Internet (red del centro) | `10.112.206.1` |
-| `vmbr1` | `192.168.56.0/24` (Proxmox `.10`) | `enp0s8` | **Gestión** (*host-only* de VirtualBox, acceso desde el PC) | Proxmox `192.168.56.10` |
-| `vmbr2` | `192.168.10.0/24` | ninguno | **Tránsito** Proxmox ↔ WAN de OPNsense | Proxmox `192.168.10.1` |
-| `vmbr3` | `192.168.30.0/24` | ninguno | **Servicios**: `eth1` de los CT de gestión, salida a Internet | OPNsense `192.168.30.1` |
-| `vmbr4` | `192.168.40.0/24` | ninguno | **Datos** (PostgreSQL/TimescaleDB, MQTT) | OPNsense `192.168.40.1` |
+| `vmbr0` | `10.112.206.0/26` (Proxmox `.31`) | `nic0` | **WAN**: red del colegio, salida a Internet. Aquí está la WAN de OPNsense | `10.112.206.1` |
+| `vmbr1` | `192.168.56.0/24` (Proxmox `.10`, OPNsense `.20`) | `enp0s8` | **Gestión** (*host-only* de VirtualBox, acceso desde el PC) | — (sin gateway en los CT) |
+| `vmbr3` | `192.168.30.0/24` | ninguno | **Servicios**: `eth1` de los CT, salida a Internet con NAT de OPNsense | OPNsense `192.168.30.1` |
 
 ```text
-                        Red del centro / Internet
+                       Red del colegio / Internet
                                   │ gw 10.112.206.1
-                           ┌──────┴──────┐
-                           │ vmbr0 (nic0)│ 10.112.206.31/26
-   PC (VirtualBox)         └──────┬──────┘
-        │                         │  NAT MASQUERADE
-  ┌─────┴───────┐          ┌──────┴──────────────┐
-  │vmbr1 enp0s8 │──────────│   pve-edge-01       │
-  │192.168.56.0 │ Gestión  │   (enruta y hace NAT)│
-  │ .10 Proxmox │          └──────┬──────────────┘
-  │ .11 bastión │                 │ vmbr2 192.168.10.0/24 (tránsito)
-  │ .12 Prometh.│                 │ .1 Proxmox ── .2 WAN OPNsense
-  │ .30 docker  │                 │
-  │ .40 PBS     │          ┌──────┴──────┐
-  └─────────────┘          │  OPNsense   │ firewall entre zonas
-                           └──┬───────┬──┘
-              vmbr3 .30.1 ────┘       └──── vmbr4 .40.1
-          ┌──────────────────────┐  ┌──────────────────────┐
-          │ Servicios 192.168.30 │  │ Datos 192.168.40.0   │
-          │ eth1 de los CT:      │  │ .10 timescale-db     │
-          │ .11 bastión          │  │ .20 broker-mqtt      │
-          │ .12 prometheus-srv   │  └──────────────────────┘
-          │ .30 docker-01        │
-          │ .40 pbs-01           │
-          └──────────────────────┘
+                    ┌─────────────┴──────────────┐
+                    │ vmbr0 (nic0) 10.112.206.0/26│
+                    └──────┬──────────────┬──────┘
+                 Proxmox .31│              │ WAN OPNsense
+   PC (VirtualBox)          │       ┌──────┴──────┐
+        │                   │       │  OPNsense   │ VM 200
+  ┌─────┴───────────────────┴──┐    │  NAT a WAN  │
+  │ vmbr1 enp0s8 · Gestión     │    └──┬───────┬──┘
+  │ 192.168.56.0/24            │       │.20    │.1
+  │ .10 pve-edge-01            │───────┘       │
+  │ .11 bastion-ansible (eth0) │        ┌──────┴────────────────┐
+  │ .12 prometheus-srv  (eth0) │        │ vmbr3 · Servicios     │
+  │ .20 OPNsense (web)         │        │ 192.168.30.0/24       │
+  │ .30 docker-01       (eth0) │        │ .11 / .12 / .30 / .40 │
+  │ .40 pbs-01          (eth0) │        │ (eth1 de los CT)      │
+  └────────────────────────────┘        └───────────────────────┘
 ```
 
 ### 2.1. Inventario de máquinas (laboratorio)
 
-| Host | Tipo | SO | Puente | IP | vCPU | RAM | Disco |
-|------|------|----|--------|----|------|-----|-------|
-| `pve-edge-01` | Hipervisor | Proxmox VE 9.3.1 | vmbr1 / vmbr2 | `192.168.56.10` / `192.168.10.1` | — | — | — |
-| `opnsense-gw` (VM 200) | KVM | OPNsense (FreeBSD) | vmbr2 / vmbr3 / vmbr4 | `.10.2` / `.30.1` / `.40.1` | 2 | 2 GB | 20 GB |
+| Host | Tipo | SO | Puentes | IP | vCPU | RAM | Disco |
+|------|------|----|---------|----|------|-----|-------|
+| `pve-edge-01` | Hipervisor | Proxmox VE 9.3.1 | vmbr0 / vmbr1 | `10.112.206.31` / `192.168.56.10` | — | — | — |
+| `opnsense-gw` (VM 200) | KVM | OPNsense (FreeBSD) | vmbr0 / vmbr1 / vmbr3 | WAN colegio / `192.168.56.20` / `192.168.30.1` | 2 | 2 GB | 20 GB |
 | `bastion-ansible` (CT 111) | LXC | Debian 12 | vmbr1 / vmbr3 | `192.168.56.11` / `192.168.30.11` | 1 | 1 GB | 15 GB |
 | `prometheus-srv` (CT 112) | LXC | Debian 12 (Prometheus + Grafana) | vmbr1 / vmbr3 | `192.168.56.12` / `192.168.30.12` | 1 | 2 GB | 30 GB |
-| `docker-01` (CT 101) | LXC | Debian 12 (Docker: TimescaleDB, Nginx, Adminer, MQTT, ingesta) | vmbr1 / vmbr3 | `192.168.56.30` / `192.168.30.30` | 2 | 2 GB | 16 GB |
+| `docker-01` (CT 101) | LXC | Debian 12 (Docker: TimescaleDB, Nginx, Adminer, MQTT, ingesta, simulador) | vmbr1 / vmbr3 | `192.168.56.30` / `192.168.30.30` | 2 | 2 GB | 16 GB |
 | `pbs-01` (CT 140) | LXC | Debian 13 (Proxmox Backup Server 4) | vmbr1 / vmbr3 | `192.168.56.40` / `192.168.30.40` | 2 | 2 GB | 20 GB |
-| `timescale-db` | LXC | Debian 12 (PostgreSQL 16) | vmbr4 | `192.168.40.10` | 4 | 8 GB | 200 GB |
-| `broker-mqtt` | LXC | Debian 12 (Mosquitto) | vmbr4 | `192.168.40.20` | 2 | 2 GB | 30 GB |
 
-El inventario de Ansible (`inventario/inventory.ini`) usa estas mismas direcciones y agrupa los hosts en `gestion` y `datos`. No hay CT de DMZ: el proxy Nginx corre en `docker-01` y Grafana en `prometheus-srv`. En `vmbr1` va la IP de `ansible_host` (gestión) y en `vmbr3` la salida a Internet (apartado 2.2).
+El inventario de Ansible (`inventario/inventory.ini`) usa estas mismas direcciones. No hay CT de DMZ ni de datos: el proxy Nginx, TimescaleDB y MQTT corren en `docker-01` y Grafana en `prometheus-srv`. En `vmbr1` va la IP de `ansible_host` (gestión) y en `vmbr3` la salida a Internet (apartado 2.4).
 
 ### 2.2. `/etc/network/interfaces` de Proxmox (configuración de referencia)
 
@@ -86,7 +77,7 @@ iface lo inet loopback
 iface nic0 inet manual
 iface enp0s8 inet manual
 
-# Salida a Internet
+# WAN: red del colegio (también la usa la WAN de OPNsense)
 auto vmbr0
 iface vmbr0 inet static
     address 10.112.206.31/26
@@ -102,22 +93,6 @@ iface vmbr1 inet static
     bridge-ports enp0s8
     bridge-stp off
     bridge-fd 0
-    post-up   iptables -t nat -A POSTROUTING -s 192.168.56.0/24 -o vmbr0 -j MASQUERADE
-    post-down iptables -t nat -D POSTROUTING -s 192.168.56.0/24 -o vmbr0 -j MASQUERADE
-
-# Tránsito Proxmox <-> WAN OPNsense
-auto vmbr2
-iface vmbr2 inet static
-    address 192.168.10.1/24
-    bridge-ports none
-    bridge-stp off
-    bridge-fd 0
-    post-up   echo 1 > /proc/sys/net/ipv4/ip_forward
-    post-up   iptables -t nat -A POSTROUTING -s 192.168.10.0/24 -o vmbr0 -j MASQUERADE
-    post-down iptables -t nat -D POSTROUTING -s 192.168.10.0/24 -o vmbr0 -j MASQUERADE
-    # Ruta hacia la zona de datos, detrás de OPNsense
-    post-up   ip route add 192.168.40.0/24 via 192.168.10.2
-    post-down ip route del 192.168.40.0/24 via 192.168.10.2
 
 # Servicios: eth1 de los CT (sin IP en Proxmox: la puerta de enlace es OPNsense 192.168.30.1)
 auto vmbr3
@@ -125,50 +100,37 @@ iface vmbr3 inet manual
     bridge-ports none
     bridge-stp off
     bridge-fd 0
-
-# Datos (sin IP en Proxmox: la puerta de enlace es OPNsense)
-auto vmbr4
-iface vmbr4 inet manual
-    bridge-ports none
-    bridge-stp off
-    bridge-fd 0
 ```
 
 Notas de diseño:
 
-- Los LXC de gestión ya no usan Proxmox como puerta de enlace: `eth0` (`192.168.56.0/24`) no tiene gateway y salen a Internet por `eth1` (`192.168.30.0/24`) a través de OPNsense (apartado 2.2). El `MASQUERADE` de `vmbr1` queda solo para equipos de gestión que usen `192.168.56.10` como gateway.
-- `vmbr3` y `vmbr4` no tienen IP en Proxmox. Así el hipervisor no puede saltarse el firewall y todo el tráfico de servicios y de datos pasa por OPNsense.
-- OPNsense hace NAT de servicios y de datos hacia su WAN (`192.168.10.2`), y Proxmox hace NAT de `192.168.10.0/24` hacia `vmbr0`. Es un doble NAT, aceptable en el laboratorio.
-- Las rutas estáticas permiten que la red de gestión (Prometheus, bastión, PBS) llegue a la zona de datos a través de OPNsense, que filtra ese tráfico.
-- En OPNsense hay que desactivar *Block private networks* en la WAN, porque `192.168.10.0/24` es una red privada.
+- Los CT no usan Proxmox como puerta de enlace: `eth0` (`192.168.56.0/24`) no tiene gateway y salen a Internet por `eth1` (`192.168.30.0/24`) a través de OPNsense, que hace NAT hacia su WAN en `vmbr0`.
+- `vmbr3` no tiene IP en Proxmox. Así el hipervisor no puede saltarse el firewall y todo el tráfico de servicios pasa por OPNsense.
+- La web de OPNsense se administra desde gestión (`https://192.168.56.20`).
+- La red del colegio es privada, así que en la WAN de OPNsense hay que desactivar *Block private networks*.
 
 Aplicar y verificar:
 
 ```bash
 ifreload -a
-ip -br addr show | grep vmbr
-ip route                                   # default via 10.112.206.1 + ruta .40 via 192.168.10.2
-sysctl net.ipv4.ip_forward                 # = 1
-iptables -t nat -S POSTROUTING             # MASQUERADE de 192.168.56.0/24 y 192.168.10.0/24
+ip -br addr show | grep vmbr               # vmbr0 10.112.206.31/26, vmbr1 192.168.56.10/24, vmbr3 sin IP
+ip route                                   # default via 10.112.206.1 dev vmbr0
 ```
 
 ### 2.3. Comprobaciones
 
 ```bash
-# Desde un LXC de gestión (eth1) o de datos (gw OPNsense)
-ip route                                   # default via 192.168.30.1 dev eth1 / via 192.168.40.1
-apt update                                 # salida a Internet por OPNsense + Proxmox
+# Desde cualquier CT (salida por OPNsense)
+pct exec 101 -- ip route                   # default via 192.168.30.1 dev eth1
+pct exec 101 -- apt-get update             # salida a Internet por OPNsense
 
-# Desde el bastión (gestión)
-ssh debian@192.168.40.10                   # permitido por OPNsense
-nc -zv 192.168.40.10 5432                  # PostgreSQL alcanzable desde gestión
+# Desde Proxmox: la gestión llega a todos los CT
+for ip in 11 12 30 40; do nc -zw2 192.168.56.$ip 22 && echo "192.168.56.$ip OK"; done
 ```
 
 > **Nota:** la red del centro bloquea el ICMP saliente, así que `ping 8.8.8.8` falla aunque la salida funcione. Para comprobar la conectividad se usa `apt update` o `curl -I https://deb.debian.org`.
->
-> El CT 100 de prueba (`192.168.10.100`) está hoy en la red de tránsito. Cuando OPNsense esté desplegado, ese contenedor se mueve a su zona (o se elimina), porque en `vmbr2` solo deben estar Proxmox y la WAN de OPNsense.
 
-### 2.2. Red actual de los CT de gestión y arranque de OPNsense
+### 2.4. Red de los CT y arranque de OPNsense
 
 Los CT de gestión tienen dos interfaces. `eth0` queda **solo para gestión** (PC, Ansible, Prometheus) y no lleva gateway. `eth1` está en `vmbr3` y **sale a Internet por OPNsense** (`192.168.30.1`).
 
@@ -201,14 +163,9 @@ qm config 200 | grep -E '^(onboot|startup)'  # onboot: 1 / startup: order=1,up=6
 
 | Origen | Destino | Puerto | Acción | Motivo |
 |--------|---------|--------|--------|--------|
-| Gestión `192.168.56.0/24` | Datos | TCP/22, TCP/9100, ICMP | Permitir | SSH desde el bastión y *scraping* de node_exporter |
-| Gestión `192.168.56.0/24` | Datos `192.168.40.10` | TCP/5432 | Permitir | Administración de la base de datos |
-| Usuarios (vía WAN/VPN) | Nginx en `docker-01 192.168.30.30` | TCP/443, TCP/80 | Permitir | Acceso al dashboard (80 solo redirige a 443) |
-| Servicios `192.168.30.0/24` | Internet | TCP/80, TCP/443, UDP/53 | Permitir | `apt`, imágenes Docker y PyPI de los CT |
-| Sensores IoT (vía WAN/VPN) | `broker-mqtt 192.168.40.20` | TCP/8883 (MQTTS) | Permitir | Ingesta de telemetría |
-| Grafana `prometheus-srv` | `timescale-db 192.168.40.10` | TCP/5432 | Permitir | Consultas del dashboard (cuando exista el CT de datos) |
-| Servicios | Datos | Todo lo demás | Bloquear | Evita el movimiento lateral |
-| Datos | Gestión | Todo | Bloquear | Gestión solo accesible desde sí misma |
+| Servicios `192.168.30.0/24` | Internet (WAN) | TCP/80, TCP/443, UDP/53 | Permitir + NAT | `apt`, imágenes Docker y PyPI de los CT |
+| Gestión `192.168.56.0/24` | Web de OPNsense `192.168.56.20` | TCP/443 | Permitir | Administración del firewall |
+| WAN | Gestión / Servicios | Todo | Bloquear | No se publica ningún servicio hacia la red del colegio |
 | Cualquiera | Cualquiera | Todo | Bloquear | Denegación por defecto |
 
 ### 3.1. Flujo de datos
@@ -240,10 +197,10 @@ El *Blueprint* (Tarea 10) define para producción un micro-nodo físico con VLAN
 | Zona | Blueprint (producción) | Laboratorio | Medio en el laboratorio |
 |------|------------------------|-------------|-------------------------|
 | Gestión | VLAN 10 · `10.90.10.0/24` | `192.168.56.0/24` | `vmbr1` (*host-only* de VirtualBox) |
-| Tránsito / WAN | WAN física del firewall | `192.168.10.0/24` | `vmbr2` (puente interno) |
+| WAN | WAN física del firewall | `10.112.206.0/26` (red del colegio) | `vmbr0` (WAN de OPNsense) |
 | DMZ | VLAN 20 · `10.90.20.0/24` | — (Nginx va en `docker-01` y Grafana en `prometheus-srv`) | — |
 | Servicios internos | VLAN 30 · `10.90.30.0/24` | `192.168.30.0/24` (`eth1` de los CT, salida por OPNsense) | `vmbr3` (puente interno) |
-| Base de datos | VLAN 40 · `10.90.40.0/24` | `192.168.40.0/24` | `vmbr4` (puente interno) |
+| Base de datos | VLAN 40 · `10.90.40.0/24` | — (TimescaleDB en `docker-01`) | — |
 
 | Host | Blueprint | Laboratorio |
 |------|-----------|-------------|
@@ -251,21 +208,21 @@ El *Blueprint* (Tarea 10) define para producción un micro-nodo físico con VLAN
 | Bastión Ansible | `10.90.10.5` | `192.168.56.11` |
 | PBS | `10.90.10.10` | `192.168.56.40` |
 | Prometheus | `10.90.10.15` | `192.168.56.12` |
-| Broker MQTT | `10.90.20.5` (DMZ) | `192.168.40.20` (datos) |
+| Broker MQTT | `10.90.20.5` (DMZ) | `docker-01` (`192.168.56.30`, 1883) |
 | Grafana / Nginx | `10.90.20.10` | `docker-01` (Nginx) y `prometheus-srv` (Grafana) |
-| TimescaleDB | `10.90.40.10` | `192.168.40.10` |
+| TimescaleDB | `10.90.40.10` | `docker-01` (`192.168.56.30`, 5432) |
 
 **Por qué el laboratorio usa este esquema:**
 
-1. **VirtualBox no permite usar VLAN reales de forma fiable.** Proxmox va anidado dentro de VirtualBox, y las etiquetas 802.1Q dependen del adaptador virtual y del modo promiscuo. Un puente Linux sin puertos por zona (`vmbr3`, `vmbr4`) da el mismo aislamiento de capa 2 sin depender de eso.
+1. **VirtualBox no permite usar VLAN reales de forma fiable.** Proxmox va anidado dentro de VirtualBox, y las etiquetas 802.1Q dependen del adaptador virtual y del modo promiscuo. Un puente Linux sin puertos (`vmbr3`) da el mismo aislamiento de capa 2 sin depender de eso.
 2. **Las redes vienen dadas por el entorno.** `192.168.56.0/24` es la red *host-only* por defecto de VirtualBox, y la de `vmbr0` la asigna el centro. Rehacerlas a `10.90.X` no aporta nada a las pruebas.
-3. **El tercer octeto mantiene el ID de la zona.** `.10`, `.30` y `.40` coinciden con las VLAN 10, 30 y 40 del Blueprint, así que la correspondencia es directa y migrar consiste en cambiar el prefijo de red.
-4. **El broker MQTT va en la zona de datos.** En el laboratorio los sensores se simulan dentro de la misma infraestructura, y colocarlo junto a TimescaleDB evita abrir el puerto 1883/8883 en la DMZ. En producción se coloca en la DMZ, con MQTTS en el 8883, para recibir los sensores reales del pabellón.
+3. **El tercer octeto mantiene el ID de la zona.** `192.168.30.0/24` coincide con la VLAN 30 del Blueprint, así que la correspondencia es directa.
+4. **Base de datos y MQTT juntos en `docker-01`.** En el laboratorio los sensores se simulan dentro de la misma infraestructura, así que no hace falta una zona de datos ni una DMZ propias. En producción TimescaleDB va en la VLAN 40 y el broker en la DMZ, con MQTTS en el 8883, para recibir los sensores reales del pabellón.
 5. **Se valida el diseño completo con un único nodo.** El firewall, las reglas, el NAT y el inventario de Ansible son los mismos. Al pasar a producción solo cambian las direcciones del inventario y el puente (VLAN-aware con etiquetas en vez de un puente por zona).
 
 ### 4.1. Migración a producción
 
 1. Hacer el puente de servicios *VLAN-aware* (`bridge-vlan-aware yes`) y crear las VLAN 10/20/30/40 en OPNsense.
-2. Sustituir `vmbr3`/`vmbr4` por la etiqueta VLAN correspondiente en cada LXC/VM (`tag=30`, `tag=40`).
-3. Cambiar los prefijos `192.168.{56,30,40}` por `10.90.{10,30,40}` en `inventario/inventory.ini`.
-4. Pasar la WAN de OPNsense a la interfaz física y quitar el NAT y las rutas estáticas de Proxmox.
+2. Sustituir `vmbr3` por la etiqueta VLAN correspondiente en cada LXC/VM (`tag=30`) y separar TimescaleDB (VLAN 40) y el broker (DMZ) en sus propios invitados.
+3. Cambiar los prefijos `192.168.{56,30}` por `10.90.{10,30}` en `inventario/inventory.ini`.
+4. Pasar la WAN de OPNsense a la interfaz física del micro-nodo.

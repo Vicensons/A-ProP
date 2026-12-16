@@ -86,12 +86,6 @@ ansible-playbook playbooks/site.yml --limit automatizacion,monitorizacion
 ansible-playbook playbooks/site.yml --check --diff
 ```
 
-Para llegar a la zona de datos desde el PC, cuando OPNsense esté listo:
-
-```bash
-sudo ip route add 192.168.40.0/24 via 192.168.56.10
-```
-
 ## 6. Verificación
 
 ```bash
