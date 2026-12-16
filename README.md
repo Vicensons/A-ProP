@@ -27,7 +27,7 @@ Desplegar, configurar y mantener de forma automatizada, idempotente y segura un 
 * **Monitorización:** Prometheus + node_exporter + postgres_exporter + Grafana (dashboards de nodos, PostgreSQL y datos IoT) con reglas de alerta.
 * **Copias de seguridad:** Proxmox Backup Server 4 con deduplicación, verificación y GC programados.
 
-Previsto para producción y **no desplegado** en el laboratorio: VLAN 802.1Q, VPN WireGuard, MQTTS (8883), Alertmanager y copia externa 3-2-1 (ver apartado 12).
+Previsto para producción y **no desplegado** en el laboratorio: VLAN 802.1Q, VPN WireGuard, MQTTS (8883), Alertmanager y la *sync job* de PBS a un segundo PBS (ver apartado 12). La tercera copia fuera del laboratorio se hace con `scripts/copia_externa.sh` desde el PC.
 
 ---
 
@@ -336,6 +336,7 @@ Resultados obtenidos en el laboratorio. Procedimiento y salidas en [documentacio
 | Deduplicación y verificación PBS | **~98 %** de los datos reutilizados; verificación **OK** |
 | Tareas programadas | Backup L-V 18:30 con `repeat-missed`; GC L-V 19:00 y verify L-V 19:15 |
 | Recuperación tras caída de VirtualBox (*Guru Meditation*) | Al rearrancar, la VM 200 y los CT 140, 101, 112 y 111 se levantaron en orden **sin intervención** |
+| Copia externa 3-2-1 y restauración desde ella | *Pendiente de ejecutar en el laboratorio* (ver prueba 9) |
 
 ---
 
@@ -345,7 +346,7 @@ Resultados obtenidos en el laboratorio. Procedimiento y salidas en [documentacio
 |--------|---------|------------------|
 | **Contraseñas de laboratorio débiles** (algunas cuentas y servicios usan contraseñas sencillas para las pruebas) | Acceso no autorizado si se reutilizan fuera del laboratorio | Rotarlas todas antes de producción con `openssl rand -base64 24`, guardarlas solo en Ansible Vault y relanzar los playbooks |
 | **Alertas sin canal de notificación**: no hay Alertmanager | Una alerta en *firing* solo se ve si alguien abre Prometheus o Grafana | Desplegar Alertmanager en `prometheus-srv` con aviso por correo o Telegram y añadirlo a `alerting:` de Prometheus |
-| **Regla 3-2-1 no cumplida**: PBS guarda las copias en el mismo disco que los CT | Si falla el disco del host se pierden a la vez los datos y las copias | Añadir un *remote* y una *sync job* de PBS hacia almacenamiento externo (otro PBS, NAS o disco USB) y una copia fuera del centro |
+| **Regla 3-2-1 en el laboratorio**: PBS guarda la copia 2 en el mismo disco virtual que los CT | Un fallo de la VM de Proxmox o de VirtualBox se lleva a la vez datos y copias PBS | **Mitigado:** `scripts/copia_externa.sh`, lanzado desde el PC Ubuntu sin sudo, vuelca por SSH (`vzdump --stdout \| zstd`) los CT 101, 111, 112 y la VM 200 al disco del PC (copia 3, fuera de la VM), con sha256 y rotación. Se restaura sin PBS con `scripts/restaurar_copia_externa.sh` (prueba 9). En producción: *sync job* de PBS a un segundo PBS o NAS fuera del centro |
 | **Inestabilidad de VirtualBox con la virtualización anidada**: tras 3 h 40 min encendida, VirtualBox paró la VM de Proxmox con un *Guru Meditation* (`VERR_PGM_MAPPING_IPE`, error interno de VirtualBox) | Caída de todo el laboratorio de golpe | Mitigado con `onboot` y orden de arranque (al volver levantó 200, 140, 101, 112 y 111 sin intervención) y copias PBS diarias. En producción desaparece al ir Proxmox sobre hardware físico |
 | **IP de la WAN asignada por el DHCP del colegio** (hoy `10.112.206.31`) | Si cambia, deja de valer la dirección documentada del host en `vmbr0` y la WAN de OPNsense | Comprobarla al arrancar (`ip -br addr show vmbr0`) y pedir una reserva DHCP o una IP fija. Gestión (`192.168.56.0/24`) y servicios (`192.168.30.0/24`) no dependen de ella |
 | **Certificado autofirmado** en Nginx | El navegador avisa y no hay confianza real en el servidor | Usar una CA interna (p. ej. la de OPNsense) o Let's Encrypt con DNS-01 si hay dominio público |
