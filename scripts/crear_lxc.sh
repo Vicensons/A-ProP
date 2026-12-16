@@ -15,7 +15,7 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 # Tabla de contenedores:
 #   CTID hostname bridge0 IP0/CIDR bridge1 IP1/CIDR gateway cores RAM(MB) disco(GB) debian features
-# El CTID codifica la zona: 1xx gestión, 4xx datos. No hay CT de DMZ: Nginx corre
+# Todos los CT son de gestión (1xx). No hay CT de DMZ ni de datos: Nginx, TimescaleDB y MQTT corren
 # en docker-01 y Grafana en prometheus-srv.
 # Red de los CT de gestión: net0 (eth0) en vmbr1 sin gateway, solo para gestionar
 # desde el PC y Ansible; net1 (eth1) en vmbr3 con la salida por OPNsense (192.168.30.1).
@@ -27,8 +27,6 @@ CONTENEDORES=(
   "111 bastion-ansible vmbr1 192.168.56.11/24 vmbr3 192.168.30.11/24 192.168.30.1 1 1024 15  12 nesting=1"
   "112 prometheus-srv  vmbr1 192.168.56.12/24 vmbr3 192.168.30.12/24 192.168.30.1 1 2048 30  12 nesting=1"
   "140 pbs-01          vmbr1 192.168.56.40/24 vmbr3 192.168.30.40/24 192.168.30.1 2 2048 20  13 nesting=1"
-  "410 timescale-db    vmbr4 192.168.40.10/24 -     -                192.168.40.1 4 8192 200 12 nesting=1"
-  "420 broker-mqtt     vmbr4 192.168.40.20/24 -     -                192.168.40.1 2 2048 30  12 nesting=1"
 )
 
 ALMACEN_PLANTILLAS="${ALMACEN_PLANTILLAS:-local}"     # donde se guardan las plantillas

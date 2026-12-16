@@ -66,7 +66,7 @@ pct exec 101 -- ip route | grep default        # default via 192.168.30.1 dev et
 pct exec 101 -- apt-get update -qq && echo OK  # salida a Internet por OPNsense
 ```
 
-Sin argumentos crea los seis. Todos salen a Internet por OPNsense (los de gestión por `eth1` en `vmbr3`, gateway `192.168.30.1`; los de datos, `4xx`, por `vmbr4`), así que OPNsense (VM 200) debe estar arrancado. Si un CT ya existe, el script lo salta.
+Sin argumentos crea los cuatro (101, 111, 112 y 140). Todos salen a Internet por OPNsense (`eth1` en `vmbr3`, gateway `192.168.30.1`), así que OPNsense (VM 200) debe estar arrancado. Si un CT ya existe, el script lo salta.
 
 ## 5. Ejecutar el playbook
 
@@ -84,12 +84,6 @@ ansible-playbook playbooks/site.yml --limit automatizacion,monitorizacion
 
 # Simulación sin cambiar nada y ver diferencias
 ansible-playbook playbooks/site.yml --check --diff
-```
-
-Para llegar a la zona de datos desde el PC, cuando OPNsense esté listo:
-
-```bash
-sudo ip route add 192.168.40.0/24 via 192.168.56.10
 ```
 
 ## 6. Verificación
