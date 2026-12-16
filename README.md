@@ -17,21 +17,90 @@ Desplegar, configurar y mantener de forma automatizada, idempotente y segura un 
 
 ---
 
-## 3. Tecnologías Utilizadas
-* **Virtualización:** Proxmox VE 9.3 (nodo `pve-edge-01`, PVE 9.3.1 sobre VirtualBox; arquitectura híbrida KVM + contenedores ligeros LXC).
-* **Sistema Operativo:** Debian 13 Trixie en el hipervisor (base oficial de PVE 9.x) y Debian 12 Bookworm en los contenedores LXC y máquinas virtuales.
-* **Automatización e IaC:** Ansible + Bash Shell Scripts + Ansible Vault (cifrado AES-256).
-* **Ingesta y Base de Datos:** Broker MQTT (EMQX / Mosquitto) + PostgreSQL 16 con extensión TimescaleDB.
-* **Servidor Web y Visualización:** Nginx (Proxy Inverso + TLS 1.2/1.3, redirección HTTP→HTTPS) + Grafana.
-* **Seguridad Perimetral y VPN:** Firewall OPNsense (KVM), segmentación VLAN 802.1Q y VPN WireGuard.
-* **Monitorización y Respaldo:** Prometheus + Node Exporter + Proxmox Backup Server (PBS) bajo estrategia 3-2-1.
+## 3. Tecnologías utilizadas (estado del laboratorio)
+* **Virtualización:** Proxmox VE 9.3 (nodo `pve-edge-01`, PVE 9.3.1 sobre VirtualBox) con una VM KVM (OPNsense) y contenedores LXC.
+* **Sistema operativo:** Debian 13 Trixie en el hipervisor (base oficial de PVE 9.x) y en `pbs-01` (PBS 4); Debian 12 Bookworm en el resto de contenedores.
+* **Automatización e IaC:** Ansible (roles idempotentes) + Bash (`scripts/crear_lxc.sh`) + Ansible Vault (AES-256).
+* **Ingesta y base de datos:** Mosquitto 2 (MQTT) + servicio de ingesta en Python + PostgreSQL 16 con TimescaleDB, todo en Docker Compose en `docker-01`.
+* **Web:** Nginx como proxy inverso HTTPS (TLS 1.2/1.3, 80→443, cabeceras de seguridad) delante de Adminer.
+* **Seguridad perimetral:** OPNsense (VM 200) como puerta de enlace y NAT de la red de servicios; `nftables` con denegación por defecto en cada contenedor.
+* **Monitorización:** Prometheus + node_exporter + postgres_exporter + Grafana (dashboards de nodos, PostgreSQL y datos IoT) con reglas de alerta.
+* **Copias de seguridad:** Proxmox Backup Server 4 con deduplicación, verificación y GC programados.
+
+Previsto para producción y **no desplegado** en el laboratorio: VLAN 802.1Q, VPN WireGuard, MQTTS (8883), Alertmanager y copia externa 3-2-1 (ver apartado 12).
 
 ---
 
-## 4. Estructura del Repositorio
+## 4. Arquitectura desplegada
+
+Todo corre en un único nodo Proxmox VE dentro de VirtualBox. Hay tres redes:
+
+| Puente | Red | Función |
+|--------|-----|---------|
+| `vmbr0` | `10.112.206.0/26` | **WAN**: red del colegio, salida a Internet (gateway `10.112.206.1`) |
+| `vmbr1` | `192.168.56.0/24` | **Gestión**: *host-only* de VirtualBox. PC, Ansible, Prometheus, web de Proxmox/PBS |
+| `vmbr3` | `192.168.30.0/24` | **Servicios**: detrás de OPNsense (`.1` es la puerta de enlace) con NAT hacia la WAN |
+
+Los contenedores tienen dos interfaces: `eth0` en gestión **sin gateway** y `eth1` en servicios, que sale a Internet por OPNsense. Si OPNsense no está arriba, los CT no tienen salida, por eso arranca el primero.
+
+```mermaid
+flowchart TB
+    INET(["Internet<br/>red del colegio"])
+    PC(["PC del administrador<br/>VirtualBox host-only"])
+
+    WAN["vmbr0 · WAN 10.112.206.0/26<br/>gateway 10.112.206.1"]
+
+    subgraph GEST["vmbr1 · Gestión 192.168.56.0/24"]
+        PVE["pve-edge-01 · .10<br/>Proxmox VE :8006"]
+        BAS["bastion-ansible · .11<br/>CT 111"]
+        PRO["prometheus-srv · .12<br/>CT 112 · Prometheus + Grafana"]
+        OPNG["opnsense · .20<br/>VM 200 · web de gestión"]
+        DOC["docker-01 · .30<br/>CT 101 · TimescaleDB, MQTT,<br/>ingesta, Nginx + Adminer"]
+        PBS["pbs-01 · .40<br/>CT 140 · PBS :8007"]
+    end
+
+    subgraph SERV["vmbr3 · Servicios 192.168.30.0/24"]
+        GW["OPNsense · .1<br/>gateway + NAT"]
+        B30["bastion-ansible · .11"]
+        P30["prometheus-srv · .12"]
+        D30["docker-01 · .30"]
+        K30["pbs-01 · .40"]
+    end
+
+    INET --- WAN
+    WAN --- PVE
+    WAN ---|"NAT a WAN"| GW
+    PC --- GEST
+    OPNG -.-|"misma VM"| GW
+    B30 & P30 & D30 & K30 -->|"default via .1"| GW
+    BAS -.- B30
+    PRO -.- P30
+    DOC -.- D30
+    PBS -.- K30
+    PRO -->|"scrape 9100 / 9187"| PVE & BAS & DOC & PBS
+    PRO -->|"5432 lector"| DOC
+    PVE -->|"vzdump L-V 18:30"| PBS
+```
+
+### 4.1. Máquinas, servicios y puertos
+
+| Host | ID | Tipo | IP gestión (`vmbr1`) | IP servicios (`vmbr3`) | Servicios | Puertos |
+|------|----|------|----------------------|------------------------|-----------|---------|
+| `pve-edge-01` | — | Hipervisor PVE 9.3.1 | `192.168.56.10` | — (WAN en `vmbr0`) | Proxmox VE, node_exporter | 8006, 22, 9100 |
+| `opnsense` | VM 200 | KVM, OPNsense | `192.168.56.20` | `192.168.30.1` (gateway) | Firewall, NAT, DNS | 443 (web, solo gestión) |
+| `bastion-ansible` | CT 111 | LXC Debian 12 | `192.168.56.11` | `192.168.30.11` | Ansible, node_exporter | 22, 9100 |
+| `prometheus-srv` | CT 112 | LXC Debian 12 | `192.168.56.12` | `192.168.30.12` | Prometheus, Grafana, node_exporter | 9090, 3000, 22, 9100 |
+| `docker-01` | CT 101 | LXC Debian 12 + Docker | `192.168.56.30` | `192.168.30.30` | TimescaleDB, Mosquitto, ingesta, simulador, Nginx + Adminer, node/postgres_exporter | 80→443, 1883, 5432 (solo `.12`), 22, 9100, 9187 |
+| `pbs-01` | CT 140 | LXC Debian 13 + PBS 4 | `192.168.56.40` | `192.168.30.40` | Proxmox Backup Server, node_exporter | 8007, 22, 9100 |
+
+Los puertos de los exporters (9100, 9187) y el 5432 solo admiten conexiones desde `prometheus-srv` (tabla nftables `aprop_exporters`). Adminer responde `403` fuera de `192.168.56.0/24`. El detalle de red está en [documentacion/arquitectura.md](documentacion/arquitectura.md).
+
+---
+
+## 5. Estructura del repositorio
 
 ```text
-aprop-infraestructura/
+A-ProP/
 ├── playbooks/              # Orquestación principal de tareas de despliegue
 │   ├── site.yml            # Playbook maestro que ejecuta todos los roles
 │   ├── servicios.yml       # docker-01
@@ -56,8 +125,8 @@ aprop-infraestructura/
 │   ├── pbs/                # Proxmox Backup Server: datastore, usuario y ACL
 │   ├── pve_backup/         # Storage PBS y tarea vzdump en Proxmox VE
 │   ├── pve_arranque/       # onboot y orden de arranque de VMs/CTs (OPNsense primero)
-│   ├── servicios_web/      # Configuración de Nginx, TLS y paneles Grafana
-│   └── firewall/           # Reglas de filtrado, segmentación VLAN y WireGuard
+│   ├── servicios_web/      # Vacío (reservado; Nginx lo hace proxy_adminer)
+│   └── firewall/           # Vacío (reservado; OPNsense se configura por su web)
 ├── variables/              # Variables globales y secretos cifrados con Ansible Vault
 │   └── vault.yml.example   # Plantilla de secretos (vault.yml real fuera de Git)
 ├── plantillas/             # Archivos de configuración dinámicos en formato Jinja2 (.j2)
@@ -71,13 +140,14 @@ aprop-infraestructura/
 │   ├── evidencias.md       # Qué se ha hecho en cada issue y cómo demostrarlo
 │   ├── ingesta_mqtt.md     # Formato MQTT, despliegue y pruebas de la ingesta IoT
 │   ├── grafana_iot.md      # Simulador, data source TimescaleDB y dashboard A-ProP IoT
+│   ├── pruebas.md          # Pruebas realizadas y resultados (para la memoria)
 │   └── flujo_git.md        # Flujo de trabajo en Git y GitHub
 └── README.md               # Documentación principal del repositorio
 ```
 
 ---
 
-## 5. Gestión de secretos (Ansible Vault)
+## 6. Gestión de secretos (Ansible Vault)
 El fichero real `variables/vault.yml` **no se versiona** (está en `.gitignore`). En el repositorio solo existe la plantilla `variables/vault.yml.example`.
 
 ```bash
@@ -103,7 +173,17 @@ ansible-playbook -i inventario/inventory.ini playbooks/site.yml --ask-vault-pass
 
 ---
 
-## 6. Despliegue rápido (orden de ejecución)
+## 7. Despliegue rápido (orden de ejecución)
+
+| Paso | Comando | Hosts | Qué hace |
+|------|---------|-------|----------|
+| 0 | `ansible-galaxy collection install -r requirements.yml` + Vault | — | Colecciones y secretos (una vez) |
+| 1 | `scripts/crear_lxc.sh` (en Proxmox) | `pve-edge-01` | Crea los CT 101, 111, 112 y 140 con sus dos interfaces |
+| 2 | `playbooks/proxmox.yml` | `pve-edge-01` | Arranque automático: OPNsense (VM 200) primero, `order=1,up=60` |
+| 3 | `playbooks/site.yml --tags seguridad` (como `root`, solo la primera vez) | CT Debian 12 | Usuario `debian`, SSH por clave, nftables, actualizaciones automáticas |
+| 4 | `playbooks/servicios.yml` | `docker-01` | Docker, TimescaleDB, Nginx + Adminer (HTTPS), MQTT, ingesta y simulador |
+| 5 | `playbooks/monitorizacion.yml` | todos + `prometheus-srv` | Exporters, nftables de exporters, usuario lector, Prometheus y Grafana |
+| 6 | `playbooks/backups.yml` | `pbs-01` + `pve-edge-01` | Datastore, usuario, GC y verify en PBS; storage y tarea de backup en PVE |
 
 Desde la raíz del repositorio, en el PC o el bastión (red `192.168.56.0/24`):
 
@@ -154,7 +234,7 @@ Guía completa y verificación: [documentacion/ansible.md](documentacion/ansible
 
 ---
 
-## 7. Ingesta IoT por MQTT
+## 8. Ingesta IoT por MQTT
 
 Los sensores publican en Mosquitto (`192.168.56.30:1883`) y el servicio de ingesta guarda cada lectura en la hypertable `lecturas` de TimescaleDB. Detalle completo, pruebas y problemas habituales en [documentacion/ingesta_mqtt.md](documentacion/ingesta_mqtt.md).
 
@@ -192,7 +272,7 @@ pct exec 101 -- docker compose -f /opt/aprop/db/compose.yaml exec -T db \
 
 ---
 
-## 8. Datos IoT en Grafana
+## 9. Datos IoT en Grafana
 
 Un simulador de sensores (docker-01) publica temperatura, humedad y consumo de los sensores `101`, `102` y `103` cada 5 s; Grafana (`http://192.168.56.12:3000/d/aprop-iot`) los lee de TimescaleDB con el usuario de solo lectura `grafana_lector`. El 5432 de docker-01 solo se abre a `192.168.56.12`. Paso a paso, verificación y problemas habituales en [documentacion/grafana_iot.md](documentacion/grafana_iot.md).
 
@@ -209,7 +289,7 @@ Parar el simulador: `-e simulador_activo=false` en el primer playbook (o `simula
 
 ---
 
-## 9. HTTPS en Nginx (Adminer)
+## 10. HTTPS en Nginx (Adminer)
 
 El Nginx de `docker-01` (rol `proxy_adminer`) sirve Adminer solo por HTTPS:
 
@@ -242,10 +322,38 @@ En el navegador: <https://192.168.56.30/>. La primera vez avisa de que el certif
 
 ---
 
-## 10. Documentación
+## 11. Pruebas realizadas
+
+Resultados obtenidos en el laboratorio. Procedimiento y salidas en [documentacion/pruebas.md](documentacion/pruebas.md).
+
+| Prueba | Resultado |
+|--------|-----------|
+| Restauración desde PBS en un CT nuevo (CT 199) | Restaurado y arrancado en **40 s** |
+| Resiliencia MQTT con la base de datos caída | **3 lecturas** publicadas con la BD parada, guardadas al volver, sin pérdidas |
+| Alerta `NodoCaido` al parar `node_exporter` de `pbs-01` | Alerta en **firing** y resuelta al volver a arrancarlo |
+| Reinicio completo del host | Arranque ordenado (OPNsense `order=1`) y **7/7 targets `up`** en Prometheus |
+| HTTPS en Nginx | `301` → `443`, HSTS y cabeceras de seguridad, **`403`** desde fuera de gestión |
+| Deduplicación y verificación PBS | **~98 %** de los datos reutilizados; verificación **OK** |
+| Tareas programadas | Backup L-V 18:30 con `repeat-missed`; GC L-V 19:00 y verify L-V 19:15 |
+
+---
+
+## 12. Riesgos y mejoras pendientes
+
+| Riesgo | Impacto | Mejora propuesta |
+|--------|---------|------------------|
+| **Contraseñas de laboratorio débiles** (algunas cuentas y servicios usan contraseñas sencillas para las pruebas) | Acceso no autorizado si se reutilizan fuera del laboratorio | Rotarlas todas antes de producción con `openssl rand -base64 24`, guardarlas solo en Ansible Vault y relanzar los playbooks |
+| **Alertas sin canal de notificación**: no hay Alertmanager | Una alerta en *firing* solo se ve si alguien abre Prometheus o Grafana | Desplegar Alertmanager en `prometheus-srv` con aviso por correo o Telegram y añadirlo a `alerting:` de Prometheus |
+| **Regla 3-2-1 no cumplida**: PBS guarda las copias en el mismo disco que los CT | Si falla el disco del host se pierden a la vez los datos y las copias | Añadir un *remote* y una *sync job* de PBS hacia almacenamiento externo (otro PBS, NAS o disco USB) y una copia fuera del centro |
+| **Certificado autofirmado** en Nginx | El navegador avisa y no hay confianza real en el servidor | Usar una CA interna (p. ej. la de OPNsense) o Let's Encrypt con DNS-01 si hay dominio público |
+
+---
+
+## 13. Documentación
 * [Arquitectura de sistemas y red](documentacion/arquitectura.md)
 * [Automatización con Ansible y Bash](documentacion/ansible.md)
 * [Flujo de trabajo en Git y GitHub](documentacion/flujo_git.md)
 * [Ingesta IoT por MQTT](documentacion/ingesta_mqtt.md)
 * [Datos IoT en Grafana](documentacion/grafana_iot.md)
+* [Pruebas realizadas](documentacion/pruebas.md)
 * [Evidencias por issue](documentacion/evidencias.md)

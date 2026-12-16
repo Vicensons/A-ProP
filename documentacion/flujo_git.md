@@ -11,4 +11,4 @@
 
 ## 3. Seguridad y variables sensibles
 - No guardar contraseñas, claves privadas ni tokens en texto plano en el repositorio.
-- Gestionar los secretos mediante **Ansible Vault**: la plantilla `variables/vault.yml.example` se versiona; el fichero real `variables/vault.yml` está en `.gitignore` y se cifra con `ansible-vault encrypt` (ver README, sección 5).
+- Gestionar los secretos mediante **Ansible Vault**: la plantilla `variables/vault.yml.example` se versiona; el fichero real `variables/vault.yml` está en `.gitignore` y se cifra con `ansible-vault encrypt` (ver README, apartado 6).

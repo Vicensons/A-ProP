@@ -1,7 +1,7 @@
 ---
 # Playbook maestro de A ProP.
 # Uso: ansible-playbook playbooks/site.yml --limit <grupos>   (desde la raíz del repositorio)
-# Orden de ejecución y primera vez: README.md, apartado 6.
+# Orden de ejecución y primera vez: README.md, apartado 7.
 
 - name: Arranque de los invitados en Proxmox VE (VM 200 OPNsense la primera)
   ansible.builtin.import_playbook: proxmox.yml

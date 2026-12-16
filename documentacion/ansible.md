@@ -114,7 +114,7 @@ ssh debian@192.168.56.11 'systemctl is-enabled unattended-upgrades' # enabled
 | El script avisa de que no pudo instalar `python3` en el CT 111/112 | Falta el NAT de gestión en Proxmox: `iptables -t nat -S POSTROUTING` debe mostrar `192.168.56.0/24` (ver `arquitectura.md`, apartado 2) |
 | `404 Not Found` al instalar paquetes, incluso tras `apt update` | El proxy del centro sirve índices viejos de `deb.debian.org`. El rol y `crear_lxc.sh` cambian el mirror a `ftp.es.debian.org` (variable `seguridad_apt_mirror` en `group_vars/all.yml`, o `APT_MIRROR=… ./crear_lxc.sh` en el script). Prueba a mano: `pct exec 111 -- apt update` |
 | Te quedas sin SSH | Entra por consola desde Proxmox: `pct enter 111` |
-| `Permission denied (publickey)` como `debian` al lanzar Ansible desde Proxmox | La clave de `root@pve-edge-01` no está en el CT: cópiala con `pct push` (README, apartado 6) |
+| `Permission denied (publickey)` como `debian` al lanzar Ansible desde Proxmox | La clave de `root@pve-edge-01` no está en el CT: cópiala con `pct push` (README, apartado 7) |
 | `HTTP Error 405` en "Descargar dashboards" con `--check` | `get_url` hace `HEAD` en check mode y grafana.com no lo admite; la tarea se salta en `--check` |
 | Un host con Docker pierde red | Docker gestiona sus propias reglas: pon `seguridad_firewall_activo: false` en ese host |
 
@@ -124,7 +124,7 @@ Reproduce con Ansible lo que se montó a mano en el laboratorio.
 
 | Playbook | Hosts | Roles | Qué deja funcionando |
 |----------|-------|-------|----------------------|
-| `servicios.yml` | `docker` (CT 101, `.30`) | `docker`, `node_exporter`, `timescaledb`, `proxy_adminer`, `mqtt`, `ingesta` | Docker CE + compose (repo oficial); `/opt/aprop/db` con `timescale/timescaledb:latest-pg16` en `:5432` y la hypertable `lecturas`; `/opt/aprop/proxy` con Nginx en `:443` (HTTPS autofirmado, `:80` redirige) delante de Adminer, solo desde gestión ([README, apartado 9](../README.md#9-https-en-nginx-adminer)); `/opt/aprop/mqtt` con Mosquitto en `:1883` (usuarios y ACL); `/opt/aprop/ingesta` con el servicio MQTT → `lecturas` ([ingesta_mqtt.md](ingesta_mqtt.md)); node_exporter en `:9100` |
+| `servicios.yml` | `docker` (CT 101, `.30`) | `docker`, `node_exporter`, `timescaledb`, `proxy_adminer`, `mqtt`, `ingesta` | Docker CE + compose (repo oficial); `/opt/aprop/db` con `timescale/timescaledb:latest-pg16` en `:5432` y la hypertable `lecturas`; `/opt/aprop/proxy` con Nginx en `:443` (HTTPS autofirmado, `:80` redirige) delante de Adminer, solo desde gestión ([README, apartado 10](../README.md#10-https-en-nginx-adminer)); `/opt/aprop/mqtt` con Mosquitto en `:1883` (usuarios y ACL); `/opt/aprop/ingesta` con el servicio MQTT → `lecturas` ([ingesta_mqtt.md](ingesta_mqtt.md)); node_exporter en `:9100` |
 | `monitorizacion.yml` | `node_exporter`, `postgres_exporter` y `monitorizacion` (CT 112, `.12`) | `node_exporter`, `firewall_exporters`, `postgres_exporter`, `monitorizacion` | Exporters en todos los nodos (apartado 9); Prometheus con los jobs `aprop-nodes` y `aprop-postgres` y las alertas `NodoCaido` y `PostgreSQLCaido`; Grafana (apt.grafana.com) en `:3000` con data source y dashboards 1860 y 9628 por *provisioning* |
 | `backups.yml` | `backups` (CT 140, `.40`) y `proxmox` | `pbs`, `pve_backup` | PBS desde `pbs-no-subscription`, datastore `aprop`, usuario `backup@pbs` con `DatastoreBackup`; en PVE el storage `pbs-aprop` y la tarea `aprop-diario` (L-V 18:30, todo menos el 140, snapshot, 7 diarias + 4 semanales) |
 
@@ -222,7 +222,7 @@ Tienen que salir los cinco con `SUCCESS`. Si alguno falla:
   ssh root@192.168.56.40 true && echo OK
   ```
 
-- **`docker-01`, `prometheus-srv` o `bastion-ansible`** (CT 101, 112, 111) con `Permission denied` como `debian`: copia la clave con `pct push` como en el README, apartado 6 (`for ct in 101 111 112; do …`).
+- **`docker-01`, `prometheus-srv` o `bastion-ansible`** (CT 101, 112, 111) con `Permission denied` como `debian`: copia la clave con `pct push` como en el README, apartado 7 (`for ct in 101 111 112; do …`).
 
 - **`bastion-ansible` (CT 111) sin bastionar** (no existe el usuario `debian`): aplícale primero el rol `seguridad` como `root`, que además le abre el 9100 a Prometheus:
 
