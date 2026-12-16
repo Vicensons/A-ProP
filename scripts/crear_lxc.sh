@@ -22,7 +22,7 @@ CONTENEDORES=(
   "101 docker-01       vmbr1 192.168.56.30/24 192.168.56.10 2 2048 16  12 nesting=1,keyctl=1"
   "111 bastion-ansible vmbr1 192.168.56.11/24 192.168.56.10 1 1024 15  12 nesting=1"
   "112 prometheus-srv  vmbr1 192.168.56.12/24 192.168.56.10 1 2048 30  12 nesting=1"
-  "140 pbs-01          vmbr1 192.168.56.40/24 192.168.56.10 2 2048 32  13 nesting=1"
+  "140 pbs-01          vmbr1 192.168.56.40/24 192.168.56.10 2 2048 20  13 nesting=1"
   "210 nginx-proxy     vmbr3 192.168.20.10/24 192.168.20.1  1 1024 10  12 nesting=1"
   "211 grafana-app     vmbr3 192.168.20.11/24 192.168.20.1  1 2048 20  12 nesting=1"
   "410 timescale-db    vmbr4 192.168.40.10/24 192.168.40.1  4 8192 200 12 nesting=1"

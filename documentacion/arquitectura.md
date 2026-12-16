@@ -65,7 +65,7 @@ Documento de referencia de la infraestructura *Edge* de A ProP. Recoge la red de
 | `bastion-ansible` | LXC | Debian 12 | vmbr1 | `192.168.56.11` | 1 | 1 GB | 15 GB |
 | `prometheus-srv` | LXC | Debian 12 | vmbr1 | `192.168.56.12` | 1 | 2 GB | 30 GB |
 | `docker-01` (CT 101) | LXC | Debian 12 (Docker: TimescaleDB, Nginx, Adminer) | vmbr1 | `192.168.56.30` | 2 | 2 GB | 16 GB |
-| `pbs-01` (CT 140) | LXC | Debian 13 (Proxmox Backup Server 4) | vmbr1 | `192.168.56.40` | 2 | 2 GB | 32 GB |
+| `pbs-01` (CT 140) | LXC | Debian 13 (Proxmox Backup Server 4) | vmbr1 | `192.168.56.40` | 2 | 2 GB | 20 GB |
 | `nginx-proxy` | LXC | Debian 12 | vmbr3 | `192.168.20.10` | 1 | 1 GB | 10 GB |
 | `grafana-app` | LXC | Debian 12 | vmbr3 | `192.168.20.11` | 1 | 2 GB | 20 GB |
 | `timescale-db` | LXC | Debian 12 (PostgreSQL 16) | vmbr4 | `192.168.40.10` | 4 | 8 GB | 200 GB |
