@@ -10,16 +10,28 @@ scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
-
-  - job_name: node
-    static_configs:
-      - targets: ["localhost:9100"]
         labels:
-          instance: {{ inventory_hostname }}
+          host: {{ inventory_hostname }}
 
+  # node_exporter de todos los nodos (grupo node_exporter del inventario)
   - job_name: aprop-nodes
     static_configs:
-      - targets:
-{% for target in monitorizacion_targets_nodos %}
-          - "{{ target }}"
+{% for h in monitorizacion_hosts_nodos %}
+      - targets: ["{{ hostvars[h]['ansible_host'] | default(h) }}:{{ monitorizacion_puerto_node }}"]
+        labels:
+          host: {{ h }}
 {% endfor %}
+{% if monitorizacion_hosts_postgres | length > 0 %}
+
+  # postgres_exporter (grupo postgres_exporter del inventario).
+  # release y kubernetes_namespace los piden las variables del dashboard 9628.
+  - job_name: aprop-postgres
+    static_configs:
+{% for h in monitorizacion_hosts_postgres %}
+      - targets: ["{{ hostvars[h]['ansible_host'] | default(h) }}:{{ monitorizacion_puerto_postgres }}"]
+        labels:
+          host: {{ h }}
+          release: {{ h }}
+          kubernetes_namespace: aprop
+{% endfor %}
+{% endif %}

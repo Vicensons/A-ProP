@@ -1,0 +1,6 @@
+---
+- name: Recargar reglas de los exporters
+  ansible.builtin.systemd_service:
+    name: aprop-exporters-nft
+    state: reloaded
+    daemon_reload: true

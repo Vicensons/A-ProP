@@ -35,7 +35,7 @@ aprop-infraestructura/
 ├── playbooks/              # Orquestación principal de tareas de despliegue
 │   ├── site.yml            # Playbook maestro que ejecuta todos los roles
 │   ├── servicios.yml       # docker-01
-│   ├── monitorizacion.yml  # prometheus-srv
+│   ├── monitorizacion.yml  # exporters en todos los nodos + prometheus-srv
 │   └── backups.yml         # pbs-01 y pve-edge-01
 ├── ansible.cfg             # Configuración de Ansible (inventario, roles, SSH)
 ├── requirements.yml        # Colecciones de Ansible necesarias
@@ -45,6 +45,8 @@ aprop-infraestructura/
 │   ├── timescaledb/        # PostgreSQL 16 + TimescaleDB en Compose (hypertable de prueba)
 │   ├── proxy_adminer/      # Nginx como proxy inverso de Adminer en Compose
 │   ├── node_exporter/      # prometheus-node-exporter
+│   ├── postgres_exporter/  # postgres_exporter con usuario de solo lectura (pg_monitor)
+│   ├── firewall_exporters/ # Tabla nftables que abre los exporters solo a Prometheus
 │   ├── monitorizacion/     # Prometheus + Grafana (data source y dashboards por provisioning)
 │   ├── pbs/                # Proxmox Backup Server: datastore, usuario y ACL
 │   ├── pve_backup/         # Storage PBS y tarea vzdump en Proxmox VE
@@ -111,7 +113,7 @@ ansible-playbook playbooks/site.yml --tags seguridad --limit docker,monitorizaci
 
 # 3) Servicios (ya como debian)
 ansible-playbook playbooks/servicios.yml --ask-vault-pass        # docker-01: Docker, TimescaleDB, Nginx+Adminer
-ansible-playbook playbooks/monitorizacion.yml                    # prometheus-srv: Prometheus + Grafana
+ansible-playbook playbooks/monitorizacion.yml --ask-vault-pass  # exporters en todos los nodos + Prometheus + Grafana
 ansible-playbook playbooks/backups.yml --ask-vault-pass          # pbs-01 + storage y job en Proxmox VE
 ```
 
@@ -137,7 +139,7 @@ Para que la siguiente pasada del rol no la quite, la misma clave debe estar en `
 Todo de una vez (cuando ya existen los CT y el usuario `debian`):
 `ansible-playbook playbooks/site.yml --limit proxmox,docker,monitorizacion,backups --ask-vault-pass`
 
-Guía completa y verificación: [documentacion/ansible.md](documentacion/ansible.md).
+Guía completa y verificación: [documentacion/ansible.md](documentacion/ansible.md). Monitorización de toda la infraestructura (exporters, puertos y paso a paso desde Proxmox): [documentacion/ansible.md, apartado 9](documentacion/ansible.md#9-monitorización-de-toda-la-infraestructura).
 
 ---
 

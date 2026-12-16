@@ -1,9 +1,15 @@
 ---
 # --- Prometheus (paquete de Debian) ---
 monitorizacion_intervalo: 15s
-# Job aprop-nodes: node_exporter de los nodos del stack (IP:9100)
-monitorizacion_targets_nodos:
-  - 192.168.56.30:9100
+# Hosts del inventario que se recogen. El target es ansible_host:puerto y
+# cada serie lleva la etiqueta host=<nombre del inventario>.
+# group_vars/monitorizacion.yml los saca de los grupos node_exporter y postgres_exporter.
+# Job aprop-nodes: node_exporter
+monitorizacion_hosts_nodos: [docker-01]
+monitorizacion_puerto_node: 9100
+# Job aprop-postgres: postgres_exporter
+monitorizacion_hosts_postgres: []
+monitorizacion_puerto_postgres: 9187
 # Tiempo que un target debe estar caído para disparar la alerta NodoCaido
 monitorizacion_alerta_caido_para: 2m
 
@@ -19,5 +25,8 @@ monitorizacion_grafana_dashboards:
   - id: 1860
     revision: latest
     fichero: node-exporter-full.json
+  - id: 9628
+    revision: latest
+    fichero: postgresql-database.json
 monitorizacion_listas_antiguas:
   - /etc/apt/sources.list.d/grafana.list

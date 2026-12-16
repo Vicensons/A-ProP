@@ -1,0 +1,64 @@
+---
+- name: Comprobar que hay contraseña para el usuario de monitorización
+  ansible.builtin.assert:
+    that:
+      - postgres_exporter_password is defined
+      - postgres_exporter_password | length >= 12
+      - "'<' not in postgres_exporter_password"
+    fail_msg: "Define vault_db_monitor_password (mín. 12 caracteres) en variables/vault.yml"
+    quiet: true
+
+# --- Usuario de solo lectura en PostgreSQL -----------------------------------
+- name: Comprobar el usuario {{ postgres_exporter_usuario }}
+  ansible.builtin.command:
+    cmd: >-
+      docker compose exec -T {{ postgres_exporter_servicio_compose }}
+      psql -U {{ postgres_exporter_bd_admin }} -d {{ postgres_exporter_bd }} -tAc
+      "SELECT count(*) FROM pg_roles WHERE rolname = '{{ postgres_exporter_usuario }}'
+      AND rolcanlogin AND pg_has_role(oid, 'pg_monitor', 'MEMBER')"
+    chdir: "{{ postgres_exporter_compose_dir }}"
+  register: postgres_exporter_existe
+  changed_when: false
+  check_mode: false
+  # En --check el contenedor puede no existir aún: no es un error
+  failed_when: postgres_exporter_existe.rc != 0 and not ansible_check_mode
+
+# La contraseña va por stdin (no aparece en ps ni en la salida)
+- name: Crear el usuario de monitorización {{ postgres_exporter_usuario }}
+  ansible.builtin.command:
+    cmd: >-
+      docker compose exec -T {{ postgres_exporter_servicio_compose }}
+      psql -v ON_ERROR_STOP=1 -U {{ postgres_exporter_bd_admin }} -d {{ postgres_exporter_bd }} -f -
+    chdir: "{{ postgres_exporter_compose_dir }}"
+    stdin: "{{ lookup('ansible.builtin.template', 'monitor.sql.j2') }}"
+  when: >-
+    (postgres_exporter_existe.stdout | default('') | trim != '1')
+    or (postgres_exporter_actualizar_password | bool)
+  changed_when: true
+  no_log: true
+
+# --- Exporter --------------------------------------------------------------
+- name: Instalar prometheus-postgres-exporter
+  ansible.builtin.apt:
+    name: prometheus-postgres-exporter
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Conexión del exporter (/etc/default)
+  ansible.builtin.template:
+    src: prometheus-postgres-exporter.j2
+    dest: /etc/default/prometheus-postgres-exporter
+    owner: root
+    group: prometheus
+    mode: "0640"
+  no_log: true
+  notify: Reiniciar postgres_exporter
+
+- name: Servicio postgres_exporter activo y habilitado
+  ansible.builtin.service:
+    name: prometheus-postgres-exporter
+    state: started
+    enabled: true
+  # En --check el paquete aún no está instalado la primera vez
+  ignore_errors: "{{ ansible_check_mode }}"
