@@ -9,16 +9,18 @@ Documento de referencia de la infraestructura *Edge* de A ProP. Recoge la red de
 | Capa | Tecnología | Estado |
 |------|------------|--------|
 | Hipervisor | Proxmox VE 9.3.1 (nodo `pve-edge-01`) sobre Debian 13 Trixie, virtualizado en VirtualBox | Desplegado |
-| Invitados | Contenedores LXC y VMs KVM con Debian 12 Bookworm | CT 100 de prueba desplegado |
+| Invitados | Contenedores LXC (Debian 12; PBS en Debian 13) y VM KVM de OPNsense | CT 101, 111, 112, 140 y VM 200 desplegados |
 | Red base | Puentes `vmbr0` / `vmbr1` / `vmbr2` + NAT MASQUERADE | Desplegado |
 | Segmentación | Puentes `vmbr3` (servicios, salida de los CT por OPNsense) y `vmbr4` (datos) detrás de OPNsense | `vmbr3` desplegado; `vmbr4` pendiente |
-| Firewall perimetral | OPNsense (KVM) | Pendiente |
+| Firewall perimetral | OPNsense (VM 200): gateway y NAT de `vmbr3`, arranca la primera | Desplegado |
 | Ingesta IoT | Broker MQTT (Mosquitto) + servicio de ingesta → TimescaleDB | Desplegado en `docker-01` (laboratorio, [ingesta_mqtt.md](ingesta_mqtt.md)) |
-| Base de datos | PostgreSQL 16 + TimescaleDB | Pendiente |
+| Base de datos | PostgreSQL 16 + TimescaleDB | Desplegado en `docker-01` (Docker Compose) |
 | Web | Nginx (proxy inverso) en `docker-01` y Grafana en `prometheus-srv` (sin CT de DMZ) | Desplegado en el laboratorio |
-| Monitorización | Prometheus + node_exporter + Grafana | Pendiente |
-| Copias de seguridad | Proxmox Backup Server (estrategia 3-2-1) | Pendiente |
-| Automatización | Ansible + Bash desde el bastión | Pendiente |
+| Monitorización | Prometheus + node_exporter + postgres_exporter + Grafana | Desplegado en `prometheus-srv` (7/7 targets `up`) |
+| Copias de seguridad | Proxmox Backup Server 4 en `pbs-01` | Desplegado (3-2-1 pendiente: falta copia externa) |
+| Automatización | Ansible + Bash (desde Proxmox o el bastión) | Desplegado |
+
+El estado final verificado y las pruebas están en el [README](../README.md#4-arquitectura-desplegada) y en [pruebas.md](pruebas.md).
 
 ---
 
