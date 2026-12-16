@@ -8,7 +8,7 @@ Guía de uso del playbook `playbooks/site.yml`, del rol `seguridad` y del script
 |---------|----------------|
 | `ansible.cfg` | Configuración de Ansible: inventario, ruta de roles, SSH con `accept-new` y *pipelining* |
 | `requirements.yml` | Colecciones necesarias (`ansible.posix`, `community.general`, `community.docker`) |
-| `inventario/inventory.ini` | Hosts y grupos por zona (gestión, DMZ, datos) |
+| `inventario/inventory.ini` | Hosts y grupos por zona (gestión, datos) |
 | `inventario/group_vars/all.yml` | Variables comunes: redes, usuario admin, clave SSH, zona horaria |
 | `inventario/group_vars/<grupo>.yml` | Puertos que abre el firewall de cada grupo |
 | `playbooks/site.yml` | Playbook maestro |
@@ -17,7 +17,7 @@ Guía de uso del playbook `playbooks/site.yml`, del rol `seguridad` y del script
 
 ## 2. Qué hace el rol `seguridad`
 
-Se aplica a los grupos `automatizacion`, `monitorizacion`, `dmz` y `datos` (los LXC/VMs Debian 12). Proxmox, PBS y OPNsense quedan fuera porque tienen su propio firewall.
+Se aplica a los grupos `automatizacion`, `monitorizacion`, `docker` y `datos` (los LXC/VMs Debian 12). Proxmox, PBS y OPNsense quedan fuera porque tienen su propio firewall.
 
 1. **Paquetes**: `sudo`, `openssh-server`, `nftables`, `unattended-upgrades`.
 2. **Usuario `debian`**: miembro de `sudo`, sin contraseña utilizable, solo entra con tu clave Ed25519.
@@ -58,15 +58,15 @@ ssh root@192.168.56.10
 ./crear_lxc.sh -k /root/id_ed25519.pub bastion-ansible prometheus-srv
 ```
 
-**Requisito:** los CT de gestión salen a Internet por NAT de Proxmox. Comprueba que existe la regla y, si no, añádela y déjala fija en el `post-up` de `vmbr1` (ver `arquitectura.md`, apartado 2):
+**Requisito:** los CT de gestión salen a Internet por `eth1` (`vmbr3`) a través de OPNsense (`192.168.30.1`); `eth0` (`vmbr1`) no lleva gateway. OPNsense (VM 200) tiene que estar arrancado (ver `arquitectura.md`, apartado 2.2):
 
 ```bash
-iptables -t nat -S POSTROUTING | grep 192.168.56.0/24 \
-  || iptables -t nat -A POSTROUTING -s 192.168.56.0/24 -o vmbr0 -j MASQUERADE
-sysctl net.ipv4.ip_forward     # = 1
+qm status 200                                  # status: running
+pct exec 101 -- ip route | grep default        # default via 192.168.30.1 dev eth1
+pct exec 101 -- apt-get update -qq && echo OK  # salida a Internet por OPNsense
 ```
 
-Sin argumentos crea los seis. Los de DMZ y datos (`2xx` y `4xx`) necesitan OPNsense desplegado para tener salida, así que la primera prueba se hace con los dos de gestión. Si un CT ya existe, el script lo salta.
+Sin argumentos crea los seis. Todos salen a Internet por OPNsense (los de gestión por `eth1` en `vmbr3`, gateway `192.168.30.1`; los de datos, `4xx`, por `vmbr4`), así que OPNsense (VM 200) debe estar arrancado. Si un CT ya existe, el script lo salta.
 
 ## 5. Ejecutar el playbook
 
@@ -86,10 +86,9 @@ ansible-playbook playbooks/site.yml --limit automatizacion,monitorizacion
 ansible-playbook playbooks/site.yml --check --diff
 ```
 
-Para llegar a DMZ y datos desde el PC, cuando OPNsense esté listo:
+Para llegar a la zona de datos desde el PC, cuando OPNsense esté listo:
 
 ```bash
-sudo ip route add 192.168.20.0/24 via 192.168.56.10
 sudo ip route add 192.168.40.0/24 via 192.168.56.10
 ```
 
