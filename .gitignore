@@ -18,3 +18,6 @@ variables/vault.yml
 # Caché de Python
 __pycache__/
 *.pyc
+
+# Paquete de la web (se genera con tar, ver web/despliegue/LEEME.md)
+web/despliegue/*.tar.gz

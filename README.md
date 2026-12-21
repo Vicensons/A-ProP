@@ -23,6 +23,7 @@ Desplegar, configurar y mantener de forma automatizada, idempotente y segura un 
 * **Automatización e IaC:** Ansible (roles idempotentes) + Bash (`scripts/crear_lxc.sh`) + Ansible Vault (AES-256).
 * **Ingesta y base de datos:** Mosquitto 2 (MQTT) + servicio de ingesta en Python + PostgreSQL 16 con TimescaleDB, todo en Docker Compose en `docker-01`.
 * **Web:** Nginx como proxy inverso HTTPS (TLS 1.2/1.3, 80→443, cabeceras de seguridad) delante de Adminer.
+* **Web pública:** la web de A ProP está en `web/`. Se despliega en un contenedor Nginx con `web/despliegue/desplegar.sh` (pasos en `web/despliegue/LEEME.md`).
 * **Seguridad perimetral:** OPNsense (VM 200) como puerta de enlace y NAT de la red de servicios; `nftables` con denegación por defecto en cada contenedor.
 * **Monitorización:** Prometheus + node_exporter + postgres_exporter + Grafana (dashboards de nodos, PostgreSQL y datos IoT) con reglas de alerta.
 * **Copias de seguridad:** Proxmox Backup Server 4 con deduplicación, verificación y GC programados.
@@ -129,6 +130,8 @@ A-ProP/
 │   └── firewall/           # Vacío (reservado; OPNsense se configura por su web)
 ├── variables/              # Variables globales y secretos cifrados con Ansible Vault
 │   └── vault.yml.example   # Plantilla de secretos (vault.yml real fuera de Git)
+├── web/                    # Web pública de A ProP (HTML, CSS, JS, imágenes)
+│   └── despliegue/         # Sitio Nginx, script de despliegue y LEEME con los pasos
 ├── plantillas/             # Archivos de configuración dinámicos en formato Jinja2 (.j2)
 ├── inventario/             # Definición de nodos, grupos e IPs por VLAN (inventory.ini)
 │   └── group_vars/         # Variables por grupo (usuario admin, puertos del firewall)
