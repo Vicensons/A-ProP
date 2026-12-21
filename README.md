@@ -23,7 +23,7 @@ Desplegar, configurar y mantener de forma automatizada, idempotente y segura un 
 * **Automatización e IaC:** Ansible (roles idempotentes) + Bash (`scripts/crear_lxc.sh`) + Ansible Vault (AES-256).
 * **Ingesta y base de datos:** Mosquitto 2 (MQTT) + servicio de ingesta en Python + PostgreSQL 16 con TimescaleDB, todo en Docker Compose en `docker-01`.
 * **Web:** Nginx como proxy inverso HTTPS (TLS 1.2/1.3, 80→443, cabeceras de seguridad) delante de Adminer.
-* **Web pública:** la web de A ProP está en `web/`. Se despliega en un contenedor Nginx con `web/despliegue/desplegar.sh` (pasos en `web/despliegue/LEEME.md`).
+* **Web pública:** la web de A ProP está en `web/`. La publica Ansible (rol `proxy_adminer`) en el mismo Nginx de `docker-01`: <https://192.168.56.30:8443/> o `https://aprop.lab` (pasos en `web/despliegue/LEEME.md` y en el apartado 10).
 * **Seguridad perimetral:** OPNsense (VM 200) como puerta de enlace y NAT de la red de servicios; `nftables` con denegación por defecto en cada contenedor.
 * **Monitorización:** Prometheus + node_exporter + postgres_exporter + Grafana (dashboards de nodos, PostgreSQL y datos IoT) con reglas de alerta.
 * **Copias de seguridad:** Proxmox Backup Server 4 con deduplicación, verificación y GC programados.
@@ -91,7 +91,7 @@ flowchart TB
 | `opnsense` | VM 200 | KVM, OPNsense | `192.168.56.20` | `192.168.30.1` (gateway) | Firewall, NAT, DNS | 443 (web, solo gestión) |
 | `bastion-ansible` | CT 111 | LXC Debian 12 | `192.168.56.11` | `192.168.30.11` | Ansible, node_exporter | 22, 9100 |
 | `prometheus-srv` | CT 112 | LXC Debian 12 | `192.168.56.12` | `192.168.30.12` | Prometheus, Grafana, node_exporter | 9090, 3000, 22, 9100 |
-| `docker-01` | CT 101 | LXC Debian 12 + Docker | `192.168.56.30` | `192.168.30.30` | TimescaleDB, Mosquitto, ingesta, simulador, Nginx + Adminer, node/postgres_exporter | 80→443, 1883, 5432 (solo `.12`), 22, 9100, 9187 |
+| `docker-01` | CT 101 | LXC Debian 12 + Docker | `192.168.56.30` | `192.168.30.30` | TimescaleDB, Mosquitto, ingesta, simulador, Nginx + Adminer + web, node/postgres_exporter | 80→443, 8443 (web), 1883, 5432 (solo `.12`), 22, 9100, 9187 |
 | `pbs-01` | CT 140 | LXC Debian 13 + PBS 4 | `192.168.56.40` | `192.168.30.40` | Proxmox Backup Server, node_exporter | 8007, 22, 9100 |
 
 Los puertos de los exporters (9100, 9187) y el 5432 solo admiten conexiones desde `prometheus-srv` (tabla nftables `aprop_exporters`). Adminer responde `403` fuera de `192.168.56.0/24`. El detalle de red está en [documentacion/arquitectura.md](documentacion/arquitectura.md).
@@ -114,7 +114,7 @@ A-ProP/
 │   ├── seguridad/          # Bastionado SSH, usuarios, políticas ENS/RGPD
 │   ├── docker/             # Docker CE + compose desde el repositorio oficial
 │   ├── timescaledb/        # PostgreSQL 16 + TimescaleDB en Compose (hypertable de prueba)
-│   ├── proxy_adminer/      # Nginx (HTTPS autofirmado) como proxy inverso de Adminer en Compose
+│   ├── proxy_adminer/      # Nginx (HTTPS autofirmado) en Compose: proxy de Adminer y web de A ProP
 │   ├── mqtt/               # Broker Mosquitto 2 en Compose: usuarios del Vault, ACL y healthcheck
 │   ├── ingesta/            # Ingesta MQTT -> TimescaleDB (servicio Python en Compose)
 │   ├── simulador/          # Simulador de sensores IoT (temperatura, humedad, consumo) por MQTT
@@ -322,6 +322,14 @@ pct exec 112 -- curl -sk -o /dev/null -w '%{http_code}\n' --interface 192.168.30
 ```
 
 En el navegador: <https://192.168.56.30/>. La primera vez avisa de que el certificado es autofirmado: acepta la excepción. Para regenerar el certificado, borra `/opt/aprop/proxy/ssl/aprop.*` (`pct exec 101 -- rm /opt/aprop/proxy/ssl/aprop.crt /opt/aprop/proxy/ssl/aprop.key`) y relanza el comando de despliegue.
+
+### Web de A ProP
+
+El mismo comando publica la web (`web/` del repositorio): la copia a `/var/www/aprop` de `docker-01`, escribe `/opt/aprop/proxy/aprop-web.conf` y publica el puerto `8443`. Se ve en <https://192.168.56.30:8443/> y, en el `443`, con los nombres `aprop.lab` y `www.aprop.lab` (cualquier otro nombre sigue yendo a Adminer). Si el CT tiene el Nginx del sistema, el rol lo para y lo desactiva. Detalles y comprobaciones en [web/despliegue/LEEME.md](web/despliegue/LEEME.md).
+
+```bash
+curl -sk https://192.168.56.30:8443/ | grep -o '<title>.*</title>'   # A ProP · Analyze Peak Performance
+```
 
 ---
 

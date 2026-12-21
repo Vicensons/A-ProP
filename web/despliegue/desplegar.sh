@@ -1,52 +1,19 @@
 #!/usr/bin/env bash
-# A ProP · Despliegue de la web en el contenedor Nginx (Debian 12)
-# Uso (como root, en el contenedor):  bash desplegar.sh /tmp/aprop-web.tar.gz
+# A ProP · Publicar la web en docker-01 (CT 101) con Ansible.
+# La web la sirve el Nginx en Docker del rol proxy_adminer (/opt/aprop/proxy):
+# copia web/ a /var/www/aprop, escribe aprop-web.conf y publica el 8443.
+# Uso, desde la shell de Proxmox (root), en cualquier carpeta del repositorio:
+#   bash web/despliegue/desplegar.sh
 set -euo pipefail
 
-PAQUETE="${1:-/tmp/aprop-web.tar.gz}"
-WEB=/var/www/aprop
-CONF=/etc/nginx/sites-available/aprop-web.conf
-SSL=/etc/nginx/ssl
-DOMINIO=aprop.lab
+RAIZ=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+cd "$RAIZ"
 
-[ -f "$PAQUETE" ] || { echo "No encuentro $PAQUETE"; exit 1; }
-command -v nginx >/dev/null || { apt-get update && apt-get install -y nginx; }
+ansible-playbook playbooks/servicios.yml --limit docker-01 --tags proxy --ask-vault-pass
 
-echo "1/5 Copiando la web a $WEB"
-mkdir -p "$WEB"
-TMP=$(mktemp -d)
-tar -xzf "$PAQUETE" -C "$TMP"
-# Copia limpia: sustituye la versión anterior y no publica capturas ni despliegue
-rm -rf "${WEB:?}"/*
-cp -a "$TMP"/. "$WEB"/
-rm -rf "$WEB/capturas" "$WEB/despliegue"
-rm -rf "$TMP"
-chown -R www-data:www-data "$WEB"
-find "$WEB" -type d -exec chmod 755 {} \;
-find "$WEB" -type f -exec chmod 644 {} \;
-
-echo "2/5 Certificado"
-mkdir -p "$SSL"
-if [ ! -f "$SSL/aprop.crt" ]; then
-  # Autofirmado para el laboratorio (el navegador avisará la primera vez)
-  openssl req -x509 -nodes -newkey rsa:2048 -days 825 \
-    -keyout "$SSL/aprop.key" -out "$SSL/aprop.crt" \
-    -subj "/CN=$DOMINIO" -addext "subjectAltName=DNS:$DOMINIO,DNS:www.$DOMINIO"
-  chmod 600 "$SSL/aprop.key"
-fi
-
-echo "3/5 Configuración de Nginx"
-install -m 644 /tmp/aprop-web.conf "$CONF"
-ln -sf "$CONF" /etc/nginx/sites-enabled/aprop-web.conf
-
-echo "4/5 Comprobando la configuración"
-nginx -t
-
-echo "5/5 Recargando Nginx"
-systemctl reload nginx
-
+IP=$(ansible-inventory --host docker-01 | python3 -c 'import json,sys; print(json.load(sys.stdin)["ansible_host"])')
 echo
 echo "Comprobación:"
-curl -skI "https://127.0.0.1/" -H "Host: $DOMINIO" | head -n 1
-curl -sk  "https://127.0.0.1/" -H "Host: $DOMINIO" | grep -o '<title>.*</title>'
-echo "Listo. Abre https://$DOMINIO desde tu PC (añade el nombre al fichero hosts)."
+curl -skI "https://$IP:8443/" | head -n 1
+curl -sk "https://$IP:8443/" | grep -o '<title>.*</title>'
+echo "Listo: https://$IP:8443/ (o https://aprop.lab con el nombre en el fichero hosts)."

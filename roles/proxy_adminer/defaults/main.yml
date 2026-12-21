@@ -1,6 +1,6 @@
 ---
 # Proyecto Compose "proxy": Nginx publica :80 (redirige a HTTPS) y :443, y reenvía
-# a Adminer (sin puerto propio).
+# a Adminer (sin puerto propio). También sirve la web de A ProP (ver abajo).
 proxy_adminer_dir: /opt/aprop/proxy
 proxy_adminer_imagen_nginx: nginx:stable-alpine
 proxy_adminer_imagen_adminer: adminer:latest
@@ -22,6 +22,26 @@ proxy_adminer_tls_san:
   - "DNS:{{ inventory_hostname }}"
   - "DNS:{{ inventory_hostname }}.aprop.local"
   - "IP:{{ ansible_host }}"
+  - "DNS:aprop.lab"
+  - "DNS:www.aprop.lab"
 proxy_adminer_tls_dias: 825
 # HSTS: el navegador solo usa HTTPS durante este tiempo (s). 0 lo desactiva.
 proxy_adminer_hsts_max_age: 31536000
+
+# --- Web de A ProP (web/ del repositorio) en el mismo Nginx ---
+# 443 con server_name aprop.lab (el resto de nombres/IP siguen en Adminer)
+# y 8443, que solo sirve la web (https://192.168.56.30:8443/ sin tocar hosts).
+proxy_adminer_web_activa: true
+proxy_adminer_web_puerto: 8443
+proxy_adminer_web_dominios:
+  - aprop.lab
+  - www.aprop.lab
+# Origen en el equipo que lanza Ansible y destino en docker-01 (montado de solo lectura)
+proxy_adminer_web_origen: "{{ playbook_dir }}/../web"
+proxy_adminer_web_dir: /var/www/aprop
+# Lo que se publica de web/ (despliegue/ y capturas/ no se copian)
+proxy_adminer_web_contenido:
+  - index.html
+  - css
+  - js
+  - img
