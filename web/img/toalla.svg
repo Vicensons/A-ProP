@@ -1,0 +1,21 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" role="img" aria-label="Toalla de análisis con sensor de humedad">
+  <rect width="400" height="260" fill="#0B132B"/>
+  <g stroke="#1C2850" stroke-width="1">
+    <path d="M0 52H400M0 104H400M0 156H400M0 208H400M80 0V260M160 0V260M240 0V260M320 0V260"/>
+  </g>
+  <!-- toalla doblada -->
+  <path d="M60 70 H220 Q236 70 236 86 V200 Q236 216 220 216 H60 Z" fill="#E6EAF2"/>
+  <path d="M60 70 H200 Q216 70 216 86 V170 Q216 186 200 186 H60 Z" fill="#FFFFFF"/>
+  <g stroke="#D3D9E6" stroke-width="2"><path d="M60 92H216M60 164H216"/></g>
+  <!-- banda sensora -->
+  <rect x="60" y="118" width="156" height="22" fill="#00C2FF"/>
+  <g fill="#0B132B"><circle cx="84" cy="129" r="3"/><circle cx="110" cy="129" r="3"/><circle cx="136" cy="129" r="3"/><circle cx="162" cy="129" r="3"/><circle cx="188" cy="129" r="3"/></g>
+  <!-- gotas -->
+  <path d="M290 60 c0 0 -18 24 -18 36 a18 18 0 0 0 36 0 c0 -12 -18 -36 -18 -36z" fill="none" stroke="#00C2FF" stroke-width="2.5"/>
+  <path d="M330 110 c0 0 -10 14 -10 21 a10 10 0 0 0 20 0 c0 -7 -10 -21 -10 -21z" fill="#00C2FF" opacity=".6"/>
+  <g font-family="Arial, sans-serif">
+    <text x="244" y="170" fill="#C9D1E3" font-size="20">Sudor en manos</text>
+    <text x="244" y="200" fill="#00C2FF" font-size="34">27 %</text>
+    <text x="244" y="224" fill="#6B7280" font-size="18">Agarre óptimo</text>
+  </g>
+</svg>

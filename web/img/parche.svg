@@ -1,0 +1,23 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" role="img" aria-label="Parche biomecánico en el codo durante el tiro">
+  <rect width="400" height="260" fill="#0B132B"/>
+  <g stroke="#1C2850" stroke-width="1">
+    <path d="M0 52H400M0 104H400M0 156H400M0 208H400M80 0V260M160 0V260M240 0V260M320 0V260"/>
+  </g>
+  <!-- trayectoria del balón -->
+  <path d="M250 60 C300 0 360 10 390 70" fill="none" stroke="#00C2FF" stroke-width="2" stroke-dasharray="5 6"/>
+  <circle cx="250" cy="58" r="18" fill="none" stroke="#FFFFFF" stroke-width="3"/>
+  <path d="M232 58H268M250 40V76" stroke="#FFFFFF" stroke-width="1.5" opacity=".6"/>
+  <!-- brazo: hombro → codo → mano -->
+  <path d="M70 230 L160 150 L232 78" fill="none" stroke="#2A3A6B" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M70 230 L160 150 L232 78" fill="none" stroke="#3B4C82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- parche -->
+  <rect x="128" y="128" width="54" height="34" rx="8" fill="#00C2FF" transform="rotate(-42 155 145)"/>
+  <circle cx="155" cy="145" r="5" fill="#0B132B"/>
+  <!-- ángulo -->
+  <path d="M120 186 A56 56 0 0 1 200 110" fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="3 4"/>
+  <g font-family="Arial, sans-serif">
+    <text x="24" y="40" fill="#C9D1E3" font-size="22">Ángulo del codo</text>
+    <text x="24" y="78" fill="#00C2FF" font-size="36">91°</text>
+    <text x="24" y="106" fill="#6B7280" font-size="18">Tiro n.º 14</text>
+  </g>
+</svg>

@@ -1,0 +1,655 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A ProP · Analyze Peak Performance</title>
+  <meta name="description" content="A ProP es una empresa SportTech de la Comunitat Valenciana que analiza el rendimiento en baloncesto con sensores no invasivos y analítica en tiempo real.">
+  <meta name="theme-color" content="#0B132B">
+  <link rel="icon" type="image/svg+xml" href="img/simbolo.svg">
+  <link rel="stylesheet" href="css/styles.css?v=9">
+  <link rel="stylesheet" href="css/panel.css?v=3">
+  <link rel="stylesheet" href="css/infra.css?v=3">
+  <link rel="stylesheet" href="css/extra.css?v=7">
+  <link rel="stylesheet" href="css/design.css?v=5">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-plantilla" viewBox="0 0 24 24"><path d="M9 2c3 0 4 3 4 7s-1 6-1 9-1 4-3 4-3-1-3-4 1-5 0-9 0-7 3-7z"/><path d="M16 4c2 0 3 2 3 5s-1 5-1 8-1 4-2 4"/></symbol>
+    <symbol id="i-parche" viewBox="0 0 24 24"><path d="M4 20l6-6 2-8 4-2"/><path d="M16 4l4 4"/><rect x="8" y="8" width="5" height="5" rx="1" transform="rotate(-45 10.5 10.5)"/></symbol>
+    <symbol id="i-toalla" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 15h14M9 18h6"/></symbol>
+    <symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 000 11.4M17.7 6.3a8 8 0 010 11.4"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15c3 0 5 2 5 5"/></symbol>
+    <symbol id="i-report" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17v-3M12 17v-6M15 17v-4"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M6 10v4M9 10v4M12 10v4"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3 3 7 3s7-1.3 7-3"/></symbol>
+    <symbol id="i-backup" viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.3-5.7"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-whistle" viewBox="0 0 24 24"><circle cx="9" cy="14" r="5"/><path d="M12 10l8-4v4l-6 3M9 14h.01"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V5l8-3v19M12 8h8v13M2 21h20M7 8h2M7 12h2M7 16h2M15 12h2M15 16h2"/></symbol>
+  </defs>
+</svg>
+
+<header class="header over">
+  <div class="wrap">
+    <a href="#inicio" class="brand" aria-label="A ProP, inicio">
+      <img src="img/simbolo.svg?v=6" alt="">
+      <div>
+        <div class="brand-name">A ProP</div>
+        <div class="brand-claim">ANALYZE PEAK PERFORMANCE</div>
+      </div>
+    </a>
+    <button class="menu-btn" aria-label="Abrir menú" aria-expanded="false"><span></span><span></span><span></span></button>
+    <nav class="nav" aria-label="Principal">
+      <div class="nav-item">
+        <a href="#solucion" class="nav-link">Solución</a>
+        <div class="mega"><div class="wrap mega-grid">
+          <div class="mega-col">
+            <p class="mega-h">Dispositivos</p>
+            <a href="#solucion" class="mega-i"><svg><use href="#i-plantilla"/></svg><span>Plantillas inteligentes<small>Apoyo, equilibrio y salto.</small></span></a>
+            <a href="#solucion" class="mega-i"><svg><use href="#i-parche"/></svg><span>Parche biomecánico<small>El brazo en el momento del tiro.</small></span></a>
+            <a href="#solucion" class="mega-i"><svg><use href="#i-toalla"/></svg><span>Toalla de análisis<small>Humedad y agarre de las manos.</small></span></a>
+          </div>
+          <div class="mega-col mega-links">
+            <p class="mega-h">Descubre</p>
+            <a href="#ejemplo">Ejemplo real de uso</a>
+            <a href="#comparar">Qué aporta frente a otras herramientas</a>
+            <a href="#faq">Preguntas frecuentes</a>
+          </div>
+          <div class="mega-cta">
+            <p class="mega-h">Compara</p>
+            <p>Mira qué mide A ProP frente al vídeo, el GPS y las plataformas de fuerza.</p>
+            <a href="#comparar" class="btn btn-primary">Abrir el comparador</a>
+          </div>
+        </div></div>
+      </div>
+      <div class="nav-item">
+        <a href="#como-funciona" class="nav-link">Plataforma</a>
+        <div class="mega"><div class="wrap mega-grid">
+          <div class="mega-col mega-2">
+            <p class="mega-h">Panel técnico</p>
+            <a href="#demo-panel" class="mega-i" data-goview="live"><svg><use href="#i-live"/></svg><span>Sesión en directo<small>Cada tiro, al momento.</small></span></a>
+            <a href="#demo-panel" class="mega-i" data-goview="players"><svg><use href="#i-users"/></svg><span>Jugadores<small>Compara a toda la plantilla.</small></span></a>
+            <a href="#demo-panel" class="mega-i" data-goview="reports"><svg><use href="#i-report"/></svg><span>Informes<small>La evolución por sesión.</small></span></a>
+            <a href="#demo-panel" class="mega-i" data-goview="map"><svg><use href="#i-target"/></svg><span>Mapa de tiro<small>Zonas fuertes y débiles.</small></span></a>
+            <a href="#demo-panel" class="mega-i" data-goview="devices"><svg><use href="#i-battery"/></svg><span>Dispositivos<small>Batería y conexión.</small></span></a>
+          </div>
+          <div class="mega-col mega-links">
+            <p class="mega-h">Cómo funciona</p>
+            <a href="#infra">Del sensor al entrenador</a>
+            <a href="#empezar">En marcha en una tarde</a>
+            <a href="#piloto">Piloto con un jugador</a>
+          </div>
+          <div class="mega-cta">
+            <p class="mega-h">Pruébalo</p>
+            <p>El panel de demostración funciona de verdad: cambia de jugador o pasa el ratón por el mapa.</p>
+            <a href="#demo-panel" class="btn btn-primary" data-goview="live">Abrir la demo</a>
+          </div>
+        </div></div>
+      </div>
+      <div class="nav-item">
+        <a href="#tecnologia" class="nav-link">Tecnología</a>
+        <div class="mega"><div class="wrap mega-grid">
+          <div class="mega-col mega-2">
+            <p class="mega-h">Infraestructura</p>
+            <a href="#infra" class="mega-i"><svg><use href="#i-server"/></svg><span>Servidor en el pabellón<small>Proxmox, 15 W y sin ventilador.</small></span></a>
+            <a href="#infra" class="mega-i"><svg><use href="#i-shield"/></svg><span>Cortafuegos y VPN<small>Todo cerrado por defecto.</small></span></a>
+            <a href="#infra" class="mega-i"><svg><use href="#i-db"/></svg><span>Base de datos<small>Cada medida con su hora exacta.</small></span></a>
+            <a href="#infra" class="mega-i"><svg><use href="#i-backup"/></svg><span>Copias de seguridad<small>Regla 3-2-1.</small></span></a>
+          </div>
+          <div class="mega-col mega-links">
+            <p class="mega-h">Seguridad</p>
+            <a href="#seguridad">Seguridad desde el diseño</a>
+            <a href="#tecnologia">Datos en el propio club</a>
+          </div>
+          <div class="mega-cta">
+            <p class="mega-h">Paso a paso</p>
+            <p>Sigue un dato desde la zapatilla del jugador hasta la tableta del entrenador.</p>
+            <a href="#infra" class="btn btn-primary" data-goroute>Ver el recorrido del dato</a>
+          </div>
+        </div></div>
+      </div>
+      <div class="nav-item">
+        <a href="#clientes" class="nav-link">Para quién</a>
+        <div class="mega"><div class="wrap mega-grid">
+          <div class="mega-col mega-2">
+            <p class="mega-h">Perfiles del club</p>
+            <a href="#roles" class="mega-i" data-gorole="entrenador"><svg><use href="#i-whistle"/></svg><span>Entrenador<small>Entender cada fallo.</small></span></a>
+            <a href="#roles" class="mega-i" data-gorole="fisico"><svg><use href="#i-pulse"/></svg><span>Preparador físico<small>Ver llegar el cansancio.</small></span></a>
+            <a href="#roles" class="mega-i" data-gorole="fisio"><svg><use href="#i-plus"/></svg><span>Fisioterapeuta<small>Volver a la pista con datos.</small></span></a>
+            <a href="#roles" class="mega-i" data-gorole="jugador"><svg><use href="#i-ball"/></svg><span>Jugador<small>Mejorar su propio gesto.</small></span></a>
+            <a href="#roles" class="mega-i" data-gorole="club"><svg><use href="#i-building"/></svg><span>Dirección del club<small>Decidir con datos.</small></span></a>
+          </div>
+          <div class="mega-col mega-links">
+            <p class="mega-h">Otros sectores</p>
+            <a href="#clientes">Clínicas y fisioterapia</a>
+            <a href="#clientes">Industria y logística</a>
+            <a href="#clientes">Textil y calzado</a>
+          </div>
+          <div class="mega-cta">
+            <p class="mega-h">Empieza poco a poco</p>
+            <p>Un mes con un solo jugador para ver si os convence.</p>
+            <a href="#piloto" class="btn btn-primary">Ver el piloto</a>
+          </div>
+        </div></div>
+      </div>
+      <div class="nav-item">
+        <a href="#empresa" class="nav-link">Empresa</a>
+        <div class="mega"><div class="wrap mega-grid">
+          <div class="mega-col mega-links">
+            <p class="mega-h">Quiénes somos</p>
+            <a href="#empresa">Misión, visión y valores</a>
+            <a href="#compromiso">Compromiso con los ODS</a>
+            <a href="#faq">Preguntas frecuentes</a>
+          </div>
+          <div class="mega-col mega-links">
+            <p class="mega-h">Hablemos</p>
+            <a href="#contacto">Contacto</a>
+            <a href="mailto:a-prop@gmail.com">a-prop@gmail.com</a>
+          </div>
+          <div class="mega-cta">
+            <p class="mega-h">Desde la Comunitat Valenciana</p>
+            <p>Soporte de cercanía y visitas a pie de pista.</p>
+            <a href="#contacto" class="btn btn-primary">Solicitar demo</a>
+          </div>
+        </div></div>
+      </div>
+      <a href="#contacto" class="btn btn-primary nav-cta">Solicitar demo</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <!-- HERO -->
+  <section class="hero" id="inicio">
+    <canvas id="hero-bg" aria-hidden="true"></canvas>
+    <div class="hero-ring r1" aria-hidden="true"></div>
+    <div class="hero-ring r2" aria-hidden="true"></div>
+    <div class="wrap">
+      <div class="hero-slides" id="hero-slides">
+        <div class="slide on">
+          <p class="eyebrow">Tecnología deportiva para el baloncesto, desde la Comunitat Valenciana</p>
+          <h1>Los datos que el ojo <em>no llega a ver</em> en la pista.</h1>
+          <p class="lead">A ProP mide la ejecución del jugador durante la actividad real con sensores no invasivos y relaciona los datos biomecánicos con cada acción de juego, para que el cuerpo técnico decida con información objetiva.</p>
+          <div class="cta">
+            <a href="#contacto" class="btn btn-primary">Solicitar demostración a pie de pista</a>
+            <a href="#solucion" class="btn btn-ghost">Ver la solución</a>
+          </div>
+        </div>
+        <div class="slide">
+          <p class="eyebrow">Sin cámaras y sin cambiar la forma de entrenar</p>
+          <h1>Cada tiro, <em>explicado</em>.</h1>
+          <p class="lead">Las plantillas, el parche del brazo y la toalla trabajan juntos para decir por qué un tiro entra o se sale: apoyo, mecánica del brazo y agarre en el mismo instante.</p>
+          <div class="cta">
+            <a href="#demo-panel" class="btn btn-primary" data-goview="live">Probar el panel</a>
+            <a href="#comparar" class="btn btn-ghost">Qué aporta</a>
+          </div>
+        </div>
+        <div class="slide">
+          <p class="eyebrow">Soberanía del dato y bajo consumo</p>
+          <h1>Los datos de tus jugadores <em>se quedan en tu club</em>.</h1>
+          <p class="lead">Todo se procesa en un pequeño servidor del propio pabellón, que gasta lo mismo que una bombilla. Nada sale del club sin cifrar.</p>
+          <div class="cta">
+            <a href="#tecnologia" class="btn btn-primary">Ver la tecnología</a>
+            <a href="#empezar" class="btn btn-ghost">Cómo se pone en marcha</a>
+          </div>
+        </div>
+        <div class="slide-nav">
+          <div class="slide-dots" role="tablist" aria-label="Mensajes de la portada">
+            <button aria-label="Mensaje 1" class="on"><i></i></button>
+            <button aria-label="Mensaje 2"><i></i></button>
+            <button aria-label="Mensaje 3"><i></i></button>
+          </div>
+          <button class="slide-next" id="slide-next"><span id="slide-next-t">Cada tiro, explicado</span> <b>›</b></button>
+        </div>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="court">
+          <div class="court-head"><span class="live">En directo</span><span id="hero-count">Tiro 1 de la sesión</span></div>
+          <div class="hero-shot"><span class="hero-num" id="hero-num">07</span><div class="hero-who"><b id="hero-name">Marc, base</b><span id="hero-what">Lanza un tiro libre</span></div><span class="hero-res" id="hero-res"></span></div>
+          <p class="hero-tip" id="hero-tip"></p>
+          <div class="metric">
+            <div class="metric-label">¿Apoya igual con los dos pies?<small>Medido con las plantillas.</small><div class="bar"><i style="width:80%"></i></div></div>
+            <div class="metric-val" data-metric data-min="88" data-max="98" data-dec="0"><b>94</b>%</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Ángulo del codo al soltar el balón<small>Medido con el parche del brazo.</small><div class="bar"><i style="width:70%"></i></div></div>
+            <div class="metric-val" data-metric data-min="84" data-max="96" data-dec="0"><b>91</b>°</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Fuerza del salto (veces su peso)<small>Medido con las plantillas.</small><div class="bar"><i style="width:65%"></i></div></div>
+            <div class="metric-val" data-metric data-min="1.6" data-max="2.3" data-dec="2">×<b>2.04</b></div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Sudor en las manos<small>Influye en el agarre. Medido con la toalla.</small><div class="bar"><i style="width:50%"></i></div></div>
+            <div class="metric-val" data-metric data-min="18" data-max="42" data-dec="0"><b>27</b>%</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Tiempo hasta la pantalla<small>Desde el sensor hasta el entrenador.</small><div class="bar"><i style="width:40%"></i></div></div>
+            <div class="metric-val" data-metric data-min="4" data-max="9" data-dec="1"><b>6.2</b> ms</div>
+          </div>
+        </div>
+        <p class="court-note">Así ve el entrenador cada acción, en el momento en que ocurre. Datos de ejemplo.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CIFRAS -->
+  <div class="wrap">
+    <div class="stats reveal">
+      <div class="stat"><strong>3</strong><p>Dispositivos no invasivos que trabajan conectados entre sí.</p></div>
+      <div class="stat"><strong>&lt;10<span> ms</span></strong><p>Es lo que tarda el dato en llegar al entrenador.</p></div>
+      <div class="stat"><strong>100<span>%</span></strong><p>De los datos se procesan en el propio pabellón, cumpliendo el RGPD y el ENS.</p></div>
+      <div class="stat"><strong>0</strong><p>Cámaras necesarias. Los sensores miden directamente sobre el jugador.</p></div>
+    </div>
+  </div>
+
+  <!-- SOLUCIÓN -->
+  <section id="solucion">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">La solución</p>
+        <h2>Un ecosistema de sensores que el jugador apenas nota.</h2>
+        <p>Cada dispositivo mide algo distinto. Juntos dan una visión completa de por qué una acción sale bien o mal.</p>
+      </div>
+      <div class="grid-3">
+        <article class="card reveal">
+          <figure class="card-photo"><img src="img/fotos/zapatillas.jpg" class="zoom-feet" alt="Jugadores en la pista con zapatillas de baloncesto de caña alta" loading="lazy"><span class="ov-chip" style="left:16px;top:16px">Apoyo igual<b>94 %</b></span><span class="ov-chip" style="right:16px;bottom:16px">Talón<b>42 %</b></span><span class="ov-dot" style="left:24%;top:50%"></span><span class="ov-dot" style="left:62%;top:64%"></span></figure>
+          <h3>Plantillas inteligentes</h3>
+          <p>Integradas en la zapatilla. Registran la distribución del peso, el equilibrio, la simetría entre piernas y las fuerzas de cada apoyo, salto y aterrizaje.</p>
+          <div class="tags">
+            <button class="tag" data-info="Muestra en qué parte del pie carga el peso. Si apoya mal, el tiro y el salto pierden estabilidad.">Presión plantar</button>
+            <button class="tag" data-info="Compara las dos piernas. Una diferencia grande avisa de malos hábitos o de cansancio.">Simetría</button>
+            <button class="tag" data-info="Mide la fuerza del salto. Si baja durante la sesión, el jugador se está cansando.">Impulso</button>
+          </div>
+          <p class="tag-info" aria-live="polite"></p>
+        </article>
+        <article class="card reveal">
+          <figure class="card-photo"><img src="img/fotos/parche.jpg" alt="Jugadora preparando un tiro con el brazo flexionado" loading="lazy" style="object-position:50% 42%"><span class="ov-chip" style="left:16px;top:16px">Ángulo del codo<b>91°</b></span><span class="ov-ring" style="left:84%;top:73%"></span><span class="ov-chip small" style="right:16px;top:16px">Tiro n.º 14</span></figure>
+          <h3>Parche biomecánico</h3>
+          <p>Se coloca en la zona del codo y el tríceps. Analiza el movimiento del brazo en acciones como el tiro: ángulos, velocidad y regularidad de la mecánica.</p>
+          <div class="tags">
+            <button class="tag" data-info="Un codo cerca de 90° al soltar el balón da tiros más rectos y fáciles de repetir.">Ángulo de codo</button>
+            <button class="tag" data-info="Compara cada tiro con los anteriores para ver si el gesto es siempre el mismo.">Mecánica de tiro</button>
+          </div>
+          <p class="tag-info" aria-live="polite"></p>
+        </article>
+        <article class="card reveal">
+          <figure class="card-photo"><img src="img/fotos/toalla.jpg" alt="Jugador descansando con una toalla sobre los hombros y el balón en la mano" loading="lazy" style="object-position:50% 45%"><span class="ov-chip" style="left:16px;bottom:16px">Sudor en las manos<b>27 %</b></span><span class="ov-chip small ok" style="right:16px;top:16px">Agarre óptimo</span><span class="ov-dot" style="left:46%;top:58%"></span></figure>
+          <h3>Toalla de análisis</h3>
+          <p>Para el banquillo y los descansos. Seca las manos y, a la vez, mide humedad y condiciones de agarre que pueden influir en el manejo del balón.</p>
+          <div class="tags">
+            <button class="tag" data-info="Con las manos sudadas el balón resbala. Saberlo ayuda a separar un mal tiro de un mal agarre.">Humedad</button>
+            <button class="tag" data-info="Estima cuánto control tiene sobre el balón antes de volver a la pista.">Agarre</button>
+            <button class="tag" data-info="Indica si el jugador ha descansado lo suficiente en el banquillo para volver a rendir.">Recuperación</button>
+          </div>
+          <p class="tag-info" aria-live="polite"></p>
+        </article>
+      </div>
+      <div class="equation reveal" aria-label="Plantillas más parche más toalla igual a entender cada tiro">
+        <span class="eq-item">Plantillas<small>Apoyo y salto</small></span><span class="eq-op">+</span>
+        <span class="eq-item">Parche<small>Brazo y suelta</small></span><span class="eq-op">+</span>
+        <span class="eq-item">Toalla<small>Agarre</small></span><span class="eq-op">=</span>
+        <span class="eq-item eq-result">Por qué entra o no entra cada tiro</span>
+      </div>
+      <div class="example reveal" id="ejemplo">
+        <img src="img/cancha.svg?v=6" alt="Mapa de tiro de un jugador sobre media pista">
+        <div><h4>Ejemplo real de uso</h4>
+        <p><strong>Un tiro fallado.</strong> Las plantillas muestran si el apoyo y el equilibrio fueron correctos, el parche indica cómo se movió el brazo en la suelta y la toalla aporta si había exceso de humedad en las manos. El entrenador no recibe datos sueltos: recibe una explicación de la jugada.</p>
+        <p class="sub">Cada tiro queda situado en la pista con sus datos de apoyo, brazo y agarre, para comparar sesiones y ver la evolución del jugador.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMPARADOR -->
+  <section id="comparar" class="compare-sec">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">Qué aporta</p>
+        <h2>Lo que otras herramientas no ven.</h2>
+        <p>La mayoría de sistemas te dicen cuánto se ha movido el jugador. A ProP te dice cómo lo ha hecho. Elige una herramienta para ver qué mide.</p>
+      </div>
+      <div class="compare reveal" id="compare">
+        <div class="compare-tabs" role="tablist">
+          <button role="tab" data-tool="video">Vídeo</button>
+          <button role="tab" data-tool="gps">GPS y posicionamiento</button>
+          <button role="tab" data-tool="fuerza">Plataforma de fuerza</button>
+          <button role="tab" data-tool="aprop" class="on">A ProP</button>
+        </div>
+        <div class="compare-body">
+          <ul class="compare-list" id="compare-list"></ul>
+          <div class="compare-text"><h3 id="compare-title"></h3><p id="compare-desc"></p></div>
+        </div>
+        <p class="compare-note">A ProP no sustituye lo que ya usáis: se suma a vuestras herramientas y aporta la parte técnica que falta.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CÓMO FUNCIONA -->
+  <section id="como-funciona" class="alt">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">Plataforma</p>
+        <h2>Así ve el entrenador cada entrenamiento.</h2>
+        <p>Un panel web sencillo, desde la tableta o el portátil. Esta demostración funciona de verdad con datos de ejemplo: pruébala.</p>
+      </div>
+      <figure class="shot reveal">
+        <div class="app" id="demo-panel">
+          <div class="app-bar"><span></span><span></span><span></span><div class="app-url">panel.aprop.local</div></div>
+          <div class="app-body">
+            <aside class="app-side">
+              <div class="app-brand"><img src="img/simbolo-negativo.svg" alt=""> A ProP</div>
+              <button class="app-nav on" data-view="live">Sesión en directo</button>
+              <button class="app-nav" data-view="players">Jugadores</button>
+              <button class="app-nav" data-view="reports">Informes</button>
+              <button class="app-nav" data-view="map">Mapa de tiro</button>
+              <button class="app-nav" data-view="devices">Dispositivos</button>
+            </aside>
+            <div class="app-main">
+              <div class="app-top">
+                <div><h4 id="app-title">Sesión en directo</h4><p id="app-sub">Entrenamiento de tiro · Pabellón municipal</p></div>
+                <label class="app-select">Jugador
+                  <select id="app-player"></select>
+                </label>
+              </div>
+
+              <!-- Vista: sesión en directo -->
+              <section class="view on" data-view="live">
+                <div class="kpis">
+                  <div class="kpi"><span>Tiros metidos hoy</span><b id="k-acierto">0 %</b><small id="k-tiros">0 de 0 tiros</small></div>
+                  <div class="kpi"><span>Apoyo igual en ambos pies</span><b id="k-apoyo">0 %</b><small>Media de la sesión</small></div>
+                  <div class="kpi dark"><span>Tiempo hasta la pantalla</span><b id="k-lat">0 ms</b><small>Desde el sensor</small></div>
+                </div>
+                <div class="chart-box">
+                  <div class="chart-head"><b>Ángulo del codo en cada tiro</b><span class="legend"><i class="l-in"></i>Metido <i class="l-out"></i>Fallado <i class="l-ref"></i>Ideal</span></div>
+                  <svg id="chart" viewBox="0 0 560 220"></svg>
+                </div>
+                <div class="feed" id="feed"></div>
+              </section>
+
+              <!-- Vista: jugadores -->
+              <section class="view" data-view="players">
+                <table class="tbl">
+                  <thead><tr><th>Jugador</th><th>Tiros metidos</th><th>Apoyo igual</th><th>Ángulo medio</th><th>Destaca en</th></tr></thead>
+                  <tbody id="tbl-players"></tbody>
+                </table>
+                <p class="hint">Pulsa un jugador para ver su sesión en directo.</p>
+              </section>
+
+              <!-- Vista: informes -->
+              <section class="view" data-view="reports">
+                <div class="reports" id="reports"></div>
+              </section>
+
+              <!-- Vista: mapa de tiro -->
+              <section class="view" data-view="map">
+                <div class="map-filter"><button class="on" data-f="all">Todos</button><button data-f="made">Metidos</button><button data-f="miss">Fallados</button></div>
+                <div class="map-wrap">
+                  <svg id="court" viewBox="0 0 600 420"></svg>
+                  <div>
+                    <div class="map-info" id="map-info"><b>Pasa el ratón por un tiro</b><p>Verás la distancia, el ángulo del codo, el apoyo y por qué entró o se falló.</p></div>
+                    <div class="zones" id="map-zones"></div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Vista: dispositivos -->
+              <section class="view" data-view="devices">
+                <div class="devices" id="devices"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+        <figcaption>Pruébalo: pulsa el menú, cambia de jugador o pasa el ratón por el mapa de tiro. Datos de ejemplo.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- TECNOLOGÍA -->
+  <section id="tecnologia" class="tech">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">Tecnología</p>
+        <h2>La infraestructura que hay detrás.</h2>
+        <p>Todo funciona en un pequeño servidor de bajo consumo instalado en el propio pabellón. Los datos de los jugadores no salen del club y cada servicio vive aislado en su propia red.</p>
+      </div>
+
+      <div class="tech-stats reveal">
+        <div><b>15 W</b><span>Consumo del servidor, como una bombilla.</span></div>
+        <div><b>4</b><span>Redes separadas para que un fallo no afecte al resto.</span></div>
+        <div><b>&lt;10 min</b><span>Para montar un pabellón nuevo de forma automática.</span></div>
+        <div><b>&lt;15 min</b><span>Para recuperar un servicio desde la copia de seguridad.</span></div>
+      </div>
+
+      <div class="infra reveal" id="infra">
+        <div class="infra-diagram">
+          <div class="infra-row outside">
+            <button class="node ext" data-node="sensores"><span class="dot"></span>Sensores del jugador</button>
+            <button class="node ext" data-node="entrenador"><span class="dot"></span>Entrenador en la pista</button>
+            <button class="node ext" data-node="admin"><span class="dot"></span>Administrador remoto</button>
+          </div>
+          <div class="infra-arrow" aria-hidden="true"></div>
+          <button class="node fw" data-node="firewall">Cortafuegos y VPN <small>OPNsense · WireGuard</small></button>
+          <div class="infra-arrow" aria-hidden="true"></div>
+          <div class="zones-grid">
+            <div class="zone-col">
+              <p class="zone-name">Zona pública controlada</p>
+              <button class="node" data-node="nginx">Nginx <small>Entrada web con HTTPS</small></button>
+              <button class="node" data-node="mqtt">Mosquitto <small>Recibe los datos de los sensores</small></button>
+              <button class="node" data-node="grafana">Grafana <small>Panel del entrenador</small></button>
+            </div>
+            <div class="zone-col">
+              <p class="zone-name">Servicios internos</p>
+              <button class="node" data-node="docker">Docker <small>Aplicaciones de análisis</small></button>
+            </div>
+            <div class="zone-col">
+              <p class="zone-name">Base de datos</p>
+              <button class="node" data-node="db">PostgreSQL + TimescaleDB <small>Guarda cada medida</small></button>
+            </div>
+            <div class="zone-col">
+              <p class="zone-name">Gestión</p>
+              <button class="node" data-node="ansible">Ansible + Bash <small>Automatización</small></button>
+              <button class="node" data-node="monitor">Prometheus <small>Vigila el sistema</small></button>
+              <button class="node" data-node="backup">Proxmox Backup Server <small>Copias de seguridad</small></button>
+            </div>
+          </div>
+          <div class="infra-arrow" aria-hidden="true"></div>
+          <button class="node base" data-node="proxmox">Proxmox VE <small>Un solo servidor físico con Debian 12 y contenedores LXC</small></button>
+        </div>
+
+        <aside class="infra-detail" id="infra-detail" aria-live="polite">
+          <p class="infra-kicker">Pulsa cualquier pieza</p>
+          <h3>¿Qué hace cada parte?</h3>
+          <p>Toca una caja del esquema para ver qué hace y por qué la hemos elegido. O mira cómo viaja un dato desde la zapatilla hasta la pantalla del entrenador.</p>
+          <button class="btn btn-primary" id="infra-play">Ver el recorrido del dato</button>
+        </aside>
+      </div>
+
+      <div class="tech-security reveal" id="seguridad">
+        <h3>Seguridad desde el diseño</h3>
+        <ul>
+          <li><b>Todo cerrado por defecto.</b> El cortafuegos solo deja pasar lo que se ha permitido de forma expresa.</li>
+          <li><b>Sin contraseñas por SSH.</b> Los administradores entran con claves y a través de una VPN cifrada.</li>
+          <li><b>Secretos cifrados.</b> Las credenciales se guardan cifradas con Ansible Vault, nunca en texto plano.</li>
+          <li><b>Copias 3-2-1.</b> Tres copias, en dos soportes distintos y una fuera del pabellón.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLIENTES -->
+  <section id="clientes">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">Para quién</p>
+        <h2>Pensado para quien vive el rendimiento cada día.</h2>
+      </div>
+      <div class="roles reveal" id="roles">
+        <div class="role-tabs" role="tablist">
+          <button role="tab" data-role="entrenador" class="on">Entrenador</button>
+          <button role="tab" data-role="fisico">Preparador físico</button>
+          <button role="tab" data-role="fisio">Fisioterapeuta</button>
+          <button role="tab" data-role="jugador">Jugador</button>
+          <button role="tab" data-role="club">Dirección del club</button>
+        </div>
+        <div class="role-panel">
+          <div><h3 id="role-title"></h3><p id="role-desc"></p><ul id="role-list"></ul></div>
+          <div class="role-side"><p class="role-k">Lo que más usará</p><div id="role-devs"></div><p class="role-k">Vista del panel</p><p id="role-view" class="role-view"></p></div>
+        </div>
+      </div>
+      <div class="also reveal"><span class="also-k">También para</span><span class="also-i">Clínicas y centros de tecnificación</span><span class="also-i">Industria y logística, para prevenir riesgos laborales</span><span class="also-i">Fabricantes de textil y calzado inteligente</span></div>
+    </div>
+  </section>
+
+  <!-- EMPRESA -->
+  <section id="empresa" class="alt">
+    <div class="wrap about">
+      <div class="reveal">
+        <p class="eyebrow">La empresa</p>
+        <div class="sec-head" style="margin-bottom:32px"><h2>Tecnología cercana para un deporte de equipo.</h2></div>
+        <div class="mv">
+          <h3>Misión</h3>
+          <p>Ayudar a jugadores y cuerpos técnicos de baloncesto a mejorar de forma progresiva, transformando la información obtenida durante el juego en conclusiones útiles para el rendimiento individual y el éxito colectivo.</p>
+        </div>
+        <div class="mv">
+          <h3>Visión</h3>
+          <p>Ser una empresa de referencia en SportTech en la Comunitat Valenciana y crecer a nivel nacional con soluciones de análisis cada vez más precisas, accesibles y fáciles de integrar en el día a día de los equipos.</p>
+        </div>
+      </div>
+      <div class="values reveal">
+        <div class="value"><h4>Innovación</h4><p>IoT, Edge Computing y análisis de datos aplicados al deporte.</p></div>
+        <div class="value"><h4>Precisión</h4><p>Datos medidos y estructurados para decidir con fundamento.</p></div>
+        <div class="value"><h4>Mejora continua</h4><p>Cada punto débil es una oportunidad de progreso.</p></div>
+        <div class="value"><h4>Trabajo en equipo</h4><p>El rendimiento individual al servicio del colectivo.</p></div>
+        <div class="value"><h4>Responsabilidad</h4><p>Protegemos la información de los usuarios con transparencia.</p></div>
+        <div class="value"><h4>Compromiso</h4><p>Escuchamos a los equipos y adaptamos la solución a su realidad.</p></div>
+      </div>
+    </div>
+    <div class="wrap" id="compromiso">
+      <div class="ods-mini reveal">
+        <p class="ods-k">Compromiso con la Agenda 2030</p>
+        <div class="ods-row">
+          <span><b>ODS 3</b>Salud y bienestar</span>
+          <span><b>ODS 9</b>Industria, innovación e infraestructura</span>
+          <span><b>ODS 12</b>Producción y consumo responsables</span>
+        </div>
+        <p class="note">A ProP proporciona indicadores deportivos de apoyo al cuerpo técnico. No sustituye a profesionales sanitarios ni realiza diagnósticos médicos.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- EMPEZAR -->
+  <section id="empezar">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">Puesta en marcha</p>
+        <h2>En marcha en una tarde, sin obras ni cámaras.</h2>
+        <p>No hace falta cambiar la forma de entrenar. El equipo de A ProP lo instala y el jugador solo tiene que vestirse.</p>
+      </div>
+      <div class="setup reveal">
+        <div class="setup-step"><span class="setup-n">1</span><h3>Instalamos el nodo</h3><p>Un servidor pequeño y silencioso en un armario del pabellón. Consume lo mismo que una bombilla.</p><span class="setup-t">Unos 30 minutos</span></div>
+        <div class="setup-step"><span class="setup-n">2</span><h3>El jugador se equipa</h3><p>Plantillas dentro de su zapatilla de siempre y el parche en el brazo. La toalla se queda en el banquillo.</p><span class="setup-t">Menos de 2 minutos</span></div>
+        <div class="setup-step"><span class="setup-n">3</span><h3>Abrís el panel</h3><p>Desde una tableta o un portátil. Los datos aparecen en cuanto el jugador empieza a moverse.</p><span class="setup-t">Al instante</span></div>
+      </div>
+      <div class="pilot reveal" id="piloto">
+        <div>
+          <p class="pilot-k">Piloto en vuestra pista</p>
+          <h3>Empezad con un solo jugador.</h3>
+          <p>Elegid al jugador que más os preocupa o al que queréis hacer crecer. Durante un mes medimos sus entrenamientos y os explicamos los resultados en persona. Si os convence, ampliamos a toda la plantilla.</p>
+        </div>
+        <a href="#contacto" class="btn btn-primary">Pedir una demostración a pie de pista</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- PREGUNTAS FRECUENTES -->
+  <section id="faq" class="alt">
+    <div class="wrap faq-wrap">
+      <div class="sec-head reveal">
+        <p class="eyebrow">Preguntas frecuentes</p>
+        <h2>Lo que nos suelen preguntar.</h2>
+        <p>Si tu duda no está aquí, escríbenos y te respondemos nosotros directamente.</p>
+      </div>
+      <div class="faq reveal">
+        <details><summary>¿Molestan los sensores al jugar?</summary><p>No. Las plantillas van dentro de su propia zapatilla y el parche pesa muy poco. Están pensados para que el jugador se olvide de que los lleva.</p></details>
+        <details><summary>¿Necesitamos cámaras o instalar algo en la pista?</summary><p>No. Los sensores miden directamente sobre el jugador. Solo se instala un pequeño servidor en el pabellón, fuera de la pista.</p></details>
+        <details><summary>¿Dónde se guardan los datos de los jugadores?</summary><p>En el propio club. Se procesan en el servidor del pabellón y solo salen cifrados para la copia de seguridad, cumpliendo el RGPD y el Esquema Nacional de Seguridad.</p></details>
+        <details><summary>¿Podemos seguir usando nuestras herramientas actuales?</summary><p>Sí. A ProP se suma a lo que ya usáis, como vídeo o GPS, y aporta la parte técnica del gesto que esas herramientas no miden.</p></details>
+        <details><summary>¿Sirve para diagnosticar lesiones?</summary><p>No. A ProP ofrece indicadores de rendimiento para apoyar al cuerpo técnico y a los fisioterapeutas, pero no hace diagnósticos médicos.</p></details>
+        <details><summary>¿Cuánto se tarda en ponerlo en marcha?</summary><p>Una tarde. Instalamos el servidor, configuramos los sensores y os enseñamos a usar el panel en la misma visita.</p></details>
+        <details><summary>¿Y si falla algo durante un entrenamiento?</summary><p>El sistema se vigila solo y nos avisa antes de que haya un problema. Además, somos de la Comunitat Valenciana y damos soporte de cercanía.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTACTO -->
+  <section id="contacto" class="contact">
+    <div class="wrap">
+      <div class="reveal">
+        <p class="eyebrow">Contacto</p>
+        <h2>Vamos a tu pista y te lo enseñamos.</h2>
+        <p>Organizamos una demostración con tu equipo, en tu pabellón, para que veas los datos de tus propios jugadores.</p>
+        <ul class="contact-list">
+          <li><b>Zona</b> València · Comunitat Valenciana</li>
+          <li><b>Email</b> a-prop@gmail.com</li>
+          <li><b>Servicio</b> Demostración a pie de pista y piloto</li>
+        </ul>
+      </div>
+      <!-- Envío real con Formspree. Para cambiar de formulario, sustituye el enlace de data-endpoint. -->
+      <form id="form-contacto" class="reveal" data-to="a-prop@gmail.com" data-endpoint="https://formspree.io/f/xjyreeyv" novalidate>
+        <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+        <div class="row">
+          <div class="field"><label for="nombre">Nombre</label><input id="nombre" name="nombre" required autocomplete="name"></div>
+          <div class="field"><label for="entidad">Club o entidad</label><input id="entidad" name="entidad" required autocomplete="organization"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="email"></div>
+          <div class="field"><label for="tipo">Tipo</label>
+            <select id="tipo" name="tipo">
+              <option>Club o academia</option>
+              <option>Clínica o centro de tecnificación</option>
+              <option>Empresa industrial o logística</option>
+              <option>Fabricante textil o calzado</option>
+              <option>Otro</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label for="mensaje">Mensaje</label><textarea id="mensaje" name="mensaje" placeholder="Cuéntanos tu equipo, categoría y qué te gustaría medir."></textarea></div>
+        <label class="check"><input type="checkbox" required> Acepto que A ProP trate mis datos para responder a esta solicitud, conforme al RGPD.</label>
+        <button type="submit" class="btn btn-primary">Solicitar demostración</button>
+        <p class="form-hint">Al pulsar el botón se abrirá tu programa de correo con la solicitud ya escrita, lista para enviar a a-prop@gmail.com.</p>
+        <p class="form-ok">Gracias. Se ha abierto tu correo con la solicitud lista para enviar.</p>
+      </form>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="brand">
+      <img src="img/simbolo-negativo.svg" alt="">
+      <div><div class="brand-name">A ProP</div><div class="brand-claim">ANALYZE PEAK PERFORMANCE</div></div>
+    </div>
+    <nav aria-label="Pie">
+      <a href="#solucion">Solución</a><a href="#como-funciona">Plataforma</a><a href="#tecnologia">Tecnología</a><a href="#empresa">Empresa</a><a href="#faq">Preguntas</a><a href="#contacto">Contacto</a>
+    </nav>
+    <p>© <span id="year">2026</span> A ProP · València</p>
+    <p class="footer-note">Web de demostración de un proyecto académico. Los jugadores, datos y cifras del panel son de ejemplo. Fotografías de Pexels.</p>
+  </div>
+</footer>
+
+<script src="js/main.js?v=10"></script>
+<script src="js/panel.js?v=7"></script>
+<script src="js/infra.js?v=4"></script>
+<script src="js/extra.js?v=1"></script>
+<script src="js/design.js?v=3"></script>
+</body>
+</html>

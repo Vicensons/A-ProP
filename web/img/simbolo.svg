@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Símbolo A ProP">
+  <path fill="#0B132B" d="M4 98 L40 8 L76 98 L56 98 L40 58 L24 98 Z"/>
+  <rect x="27" y="62" width="26" height="7" fill="#00C2FF"/>
+  <circle cx="72" cy="16" r="11" fill="#00C2FF"/>
+  <line x1="79" y1="10" x2="96" y2="1" stroke="#00C2FF" stroke-width="4" stroke-linecap="round"/>
+</svg>
