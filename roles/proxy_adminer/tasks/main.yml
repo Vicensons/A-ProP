@@ -83,6 +83,55 @@
     mode: "0644"
   notify: Reiniciar nginx del proxy
 
+# --- Web de A ProP ---
+# Antes se publicaba con el Nginx del sistema (web/despliegue/desplegar.sh), que
+# choca en el 443 con este Nginx en Docker: se para y se desactiva si existe.
+- name: Servicios del sistema
+  ansible.builtin.service_facts:
+  when: proxy_adminer_web_activa
+
+- name: Parar y desactivar el Nginx del sistema
+  ansible.builtin.service:
+    name: nginx
+    state: stopped
+    enabled: false
+  when:
+    - proxy_adminer_web_activa
+    - "'nginx.service' in ansible_facts.services"
+
+- name: Directorio de la web
+  ansible.builtin.file:
+    path: "{{ proxy_adminer_web_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: proxy_adminer_web_activa
+
+# Sin barra final: css, js e img se copian como carpetas dentro del destino
+- name: Copiar la web (web/ del repositorio)
+  ansible.builtin.copy:
+    src: "{{ proxy_adminer_web_origen }}/{{ item }}"
+    dest: "{{ proxy_adminer_web_dir }}/"
+    owner: root
+    group: root
+    mode: u=rwX,g=rX,o=rX
+    directory_mode: "0755"
+  loop: "{{ proxy_adminer_web_contenido }}"
+  when: proxy_adminer_web_activa
+
+# Tiene que existir antes de levantar Compose: si falta, Docker crea una carpeta
+# con ese nombre al montar el volumen
+- name: Configuración de Nginx para la web
+  ansible.builtin.template:
+    src: aprop-web.conf.j2
+    dest: "{{ proxy_adminer_dir }}/aprop-web.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  when: proxy_adminer_web_activa
+  notify: Reiniciar nginx del proxy
+
 - name: Levantar Nginx + Adminer
   community.docker.docker_compose_v2:
     project_src: "{{ proxy_adminer_dir }}"
@@ -114,3 +163,16 @@
   retries: 6
   delay: 5
   when: not ansible_check_mode
+
+- name: Comprobar que la web responde
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ proxy_adminer_web_puerto }}/"
+    validate_certs: false
+    return_content: true
+  register: proxy_adminer_web
+  until: proxy_adminer_web.status == 200 and '<title>' in proxy_adminer_web.content
+  retries: 6
+  delay: 5
+  when:
+    - proxy_adminer_web_activa
+    - not ansible_check_mode

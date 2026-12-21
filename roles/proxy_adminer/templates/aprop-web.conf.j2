@@ -1,0 +1,31 @@
+# {{ ansible_managed }}
+# Web de A ProP (web/ del repositorio, copiada a {{ proxy_adminer_web_dir }} y montada
+# en /usr/share/nginx/aprop). En :443 solo para {{ proxy_adminer_web_dominios | join(', ') }}
+# (el resto va a Adminer, que es default_server). En :{{ proxy_adminer_web_puerto }} es la única web.
+
+server {
+    listen 443 ssl;
+    listen {{ proxy_adminer_web_puerto }} ssl;
+    http2 on;
+    server_name {{ proxy_adminer_web_dominios | join(' ') }};
+
+    ssl_certificate     /etc/nginx/ssl/aprop.crt;
+    ssl_certificate_key /etc/nginx/ssl/aprop.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+{% if proxy_adminer_hsts_max_age | int > 0 %}
+    add_header Strict-Transport-Security "max-age={{ proxy_adminer_hsts_max_age }}" always;
+{% endif %}
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+
+    root  /usr/share/nginx/aprop;
+    index index.html;
+    charset utf-8;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location ~ /\. { deny all; }
+}
